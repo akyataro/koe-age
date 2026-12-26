@@ -1,6 +1,6 @@
 // 声ageていきまっしょい: オフラインでも開けるようにするための最小SW
 // ページ本体はネットワーク優先（更新がすぐ反映される）、失敗時のみキャッシュ。
-const CACHE = "koe-age-v2";
+const CACHE = "koe-age-v3";
 const ASSETS = ["./", "index.html", "manifest.json", "icon.svg", "icon.png", "icon-192.png", "icon-maskable.png"];
 
 self.addEventListener("install", event => {

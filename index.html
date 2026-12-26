@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#7B2FF7">
+<meta name="description" content="前の人より高い声を出していくパーティーゲーム。録音は端末の中だけで処理され、どこにも送信されません。">
+<title>声をageていきまっしょい</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="声をageて">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800;900&family=Kosugi+Maru&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pink:#FF3D8A;
+    --purple:#7B2FF7;
+    --yellow:#FFD23F;
+    --mint:#2BFFC6;
+    --ink:#1A1033;
+    --cream:#FFF4F9;
+    --red:#FF4757;
+    --shadow: 6px 6px 0 var(--ink);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  button{font-family:inherit; touch-action:manipulation;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:'M PLUS Rounded 1c', 'Kosugi Maru', sans-serif;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255,255,255,0.5), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(255,255,255,0.35), transparent 45%),
+      linear-gradient(150deg, var(--pink) 0%, var(--purple) 55%, #4B1FBF 100%);
+    min-height:100%;
+    color:var(--ink);
+    overflow-x:hidden;
+  }
+  #app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    padding:20px 18px 40px;
+  }
+  .screen{ display:none; flex-direction:column; gap:16px; flex:1; animation:pop-in .35s cubic-bezier(.2,1.4,.4,1); }
+  .screen.active{ display:flex; }
+  @keyframes pop-in{ from{ opacity:0; transform:translateY(14px) scale(.97);} to{opacity:1; transform:translateY(0) scale(1);} }
+
+  h1.logo{
+    font-weight:900;
+    font-size:clamp(2rem, 10.5vw, 2.6rem);
+    text-align:center;
+    color:#fff;
+    letter-spacing:.02em;
+    margin:6px 0 0;
+    text-shadow: 3px 3px 0 var(--ink);
+    line-height:1.1;
+  }
+  .logo-sub{
+    text-align:center;
+    color:#fff;
+    font-weight:700;
+    font-size:.85rem;
+    opacity:.9;
+    margin:-6px 0 10px;
+    letter-spacing:.15em;
+  }
+
+  .card{
+    background:var(--cream);
+    border-radius:22px;
+    border:4px solid var(--ink);
+    box-shadow:var(--shadow);
+    padding:18px;
+  }
+
+  label.field-label{
+    display:block;
+    font-weight:800;
+    font-size:.95rem;
+    margin-bottom:8px;
+    color:var(--purple);
+  }
+
+  .mode-desc{
+    font-size:.8rem; font-weight:700; line-height:1.6; color:#5a4a7a;
+    background:var(--cream); border:2px dashed rgba(26,16,51,.25);
+    border-radius:12px; padding:8px 12px; margin-top:-6px;
+  }
+  .chip-row{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .chip{
+    font-family:inherit; color:var(--ink);
+    border:3px solid var(--ink);
+    background:#fff;
+    border-radius:14px;
+    padding:9px 14px;
+    font-weight:800;
+    font-size:.95rem;
+    cursor:pointer;
+    transition:transform .12s ease, background .12s ease;
+    user-select:none;
+  }
+  .chip:active{ transform:scale(.94); }
+  .chip.selected{
+    background:var(--yellow);
+    box-shadow:3px 3px 0 var(--ink);
+    transform:translate(-1px,-1px);
+  }
+
+  .stepper{ display:flex; align-items:center; gap:14px; margin-bottom:16px; }
+  .stepper button{
+    width:44px; height:44px; border-radius:50%;
+    border:3px solid var(--ink); background:var(--mint);
+    font-size:1.3rem; font-weight:900; cursor:pointer;
+    box-shadow:3px 3px 0 var(--ink);
+  }
+  .stepper button:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+  .stepper .count{ font-size:1.6rem; font-weight:900; min-width:2ch; text-align:center; }
+
+  .player-row{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .player-row input[type=text]{ flex:1; margin-bottom:0; }
+  .player-remove-btn{
+    flex-shrink:0; width:40px; height:40px; border-radius:50%;
+    border:3px solid var(--ink); background:#FFD3DC; color:var(--red);
+    font-size:1.2rem; font-weight:900; cursor:pointer; line-height:1;
+    box-shadow:3px 3px 0 var(--ink);
+  }
+  .player-remove-btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+  .player-remove-btn:disabled{ opacity:.35; cursor:not-allowed; box-shadow:none; }
+
+  .diff-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:6px; max-height:340px; overflow-y:auto; padding-right:2px;}
+  .diff-item{
+    border:3px solid var(--ink);
+    border-radius:14px;
+    padding:10px 12px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    cursor:pointer;
+    background:#fff;
+    font-weight:800;
+  }
+  .diff-item.selected{ background:var(--yellow); box-shadow:3px 3px 0 var(--ink); transform:translate(-1px,-1px); }
+  .diff-item .name{ font-size:1rem; }
+  .diff-item .meta{ font-size:.72rem; color:#6a5a8a; font-weight:700; }
+  .diff-item.tier-fire .name{ color:var(--red); }
+
+  .solo-best{
+    font-weight:900; font-size:2.4rem; text-align:center; color:var(--pink);
+    text-shadow:2px 2px 0 var(--ink); margin:2px 0 16px;
+  }
+  .solo-history{
+    list-style:none; margin:0; padding:0;
+    max-height:280px; overflow-y:auto;
+    border:3px solid var(--ink); border-radius:14px; background:#fff;
+  }
+  .solo-history li{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 12px; font-weight:800;
+    border-bottom:2px dashed rgba(26,16,51,.15);
+  }
+  .solo-history li:last-child{ border-bottom:none; }
+  .solo-history .rank-no{ color:var(--purple); font-size:.85rem; width:24px; flex-shrink:0; }
+  .solo-history .score{ font-size:1rem; flex:1; }
+  .solo-history .score.is-best{ color:var(--pink); }
+  .solo-history .date{ color:#8a819c; font-size:.7rem; font-weight:700; flex-shrink:0; }
+  .solo-history-empty{ text-align:center; color:#8a819c; font-size:.85rem; font-weight:700; padding:16px 0; }
+
+  textarea, input[type=text]{
+    width:100%;
+    border:3px solid var(--ink);
+    border-radius:14px;
+    padding:10px 12px;
+    font-family:inherit;
+    font-size:.95rem;
+    font-weight:700;
+    resize:vertical;
+  }
+
+  .btn{
+    display:block;
+    width:100%;
+    border:none;
+    border-radius:18px;
+    padding:16px;
+    font-family:inherit;
+    font-weight:900;
+    font-size:1.15rem;
+    color:#fff;
+    cursor:pointer;
+    box-shadow: 0 6px 0 rgba(0,0,0,.25);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:active{ transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.25); }
+  .btn-main{ background:linear-gradient(135deg,var(--pink),#ff6ba9); }
+  .btn-sub{ background:linear-gradient(135deg,var(--purple),#9b6bff); }
+  .btn-mint{ background:linear-gradient(135deg,#12d6a8,var(--mint)); color:var(--ink); }
+  .btn-flat{
+    background:#fff; color:var(--ink); border:3px solid var(--ink);
+    box-shadow:3px 3px 0 var(--ink); font-weight:800; font-size:.95rem; padding:10px;
+  }
+  .btn-flat:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; transform:none; }
+
+  .topic-banner{
+    background:linear-gradient(135deg,var(--yellow),#ffe98a);
+    border:4px solid var(--ink);
+    border-radius:20px;
+    padding:18px 14px;
+    text-align:center;
+    box-shadow:var(--shadow);
+  }
+  .topic-banner .odai-label{ font-weight:800; font-size:.8rem; color:#8a6a00; letter-spacing:.1em;}
+  .topic-banner .odai-text{ font-weight:900; font-size:1.5rem; margin-top:4px; line-height:1.3;}
+
+  .turn-info{
+    display:flex; justify-content:space-between; align-items:center;
+    color:#fff; font-weight:800; padding:0 4px;
+  }
+  .turn-info .pill{
+    background:rgba(255,255,255,.2);
+    border:2px solid #fff;
+    border-radius:999px;
+    padding:5px 12px;
+    font-size:.85rem;
+  }
+  .player-name{
+    text-align:center; color:#fff; font-weight:900; font-size:1.7rem;
+    text-shadow:2px 2px 0 var(--ink);
+  }
+
+  .vs-board{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .vs-chip{
+    display:flex; align-items:center; gap:6px;
+    padding:5px 10px; border-radius:999px;
+    border:3px solid var(--ink); background:#fff;
+    font-weight:800; font-size:.8rem;
+  }
+  .vs-chip .cnt{ color:var(--purple); font-weight:900; }
+  .vs-chip.current{ background:var(--yellow); box-shadow:2px 2px 0 var(--ink); }
+  .vs-chip.out{ opacity:.45; text-decoration:line-through; background:#e9e4f0; }
+  ul.vs-standings{ list-style:none; margin:0; padding:0; }
+  ul.vs-standings li{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 4px; border-bottom:2px dashed rgba(26,16,51,.15);
+  }
+  ul.vs-standings li:last-child{ border-bottom:none; }
+  ul.vs-standings .pos{ font-weight:900; color:var(--purple); width:2em; text-align:center; }
+  ul.vs-standings .who{ flex:1; font-weight:900; }
+  ul.vs-standings .sub{ display:block; font-size:.7rem; font-weight:800; color:#6a5a8a; }
+  ul.vs-standings .score{ font-weight:900; }
+  ul.vs-standings li.winner .who{ color:var(--pink); }
+
+  .final-comment{
+    text-align:center; font-weight:900; font-size:1.15rem; color:var(--purple);
+    margin:4px 0 10px;
+  }
+
+  .meter-wrap{ display:flex; flex-direction:column; align-items:center; gap:4px; margin:2px 0 8px; }
+  .meter-track{
+    width:34px; height:150px; border-radius:20px;
+    background:rgba(255,255,255,.25);
+    border:3px solid var(--ink);
+    position:relative; overflow:hidden;
+  }
+  .meter-fill{
+    position:absolute; bottom:0; left:0; right:0;
+    background:linear-gradient(180deg, var(--red), var(--yellow), var(--mint));
+    height:8%;
+    transition:height .25s ease;
+  }
+  .meter-label{ color:#fff; font-weight:800; font-size:.72rem; }
+
+  .prev-block{ display:flex; align-items:center; gap:12px; }
+  .prev-info{ flex:1; }
+  .prev-info .lbl{ font-size:.75rem; font-weight:800; color:#6a5a8a; }
+  .prev-info .val{ font-size:1.3rem; font-weight:900; color:var(--purple); }
+  .play-btn{
+    width:56px; height:56px; border-radius:50%;
+    border:3px solid var(--ink); background:var(--mint);
+    font-size:1.4rem; cursor:pointer; box-shadow:3px 3px 0 var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .play-btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+
+  .record-zone{
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    padding:10px 0 4px;
+  }
+  .mic-btn{
+    width:120px; height:120px; border-radius:50%;
+    border:5px solid var(--ink);
+    background:radial-gradient(circle at 35% 30%, #ff8fc0, var(--pink));
+    box-shadow:0 8px 0 rgba(0,0,0,.25);
+    font-size:2.6rem;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff;
+    transition:transform .1s;
+  }
+  .mic-btn:active{ transform:scale(.96); }
+  .mic-btn.recording{
+    background:radial-gradient(circle at 35% 30%, #ff8f8f, var(--red));
+    animation:pulse 1s infinite;
+  }
+  .mic-btn.processing{ background:radial-gradient(circle at 35% 30%, #cbb8ff, var(--purple)); }
+  @keyframes pulse{ 0%,100%{ box-shadow:0 8px 0 rgba(0,0,0,.25), 0 0 0 0 rgba(255,71,87,.6);} 50%{ box-shadow:0 8px 0 rgba(0,0,0,.25), 0 0 0 16px rgba(255,71,87,0);} }
+  .mic-hint{ color:#fff; font-weight:800; font-size:.9rem; min-height:1.3em; text-align:center;}
+
+  .result-badge{
+    text-align:center; font-weight:900; font-size:2.3rem;
+    padding:22px 14px; border-radius:20px; border:4px solid var(--ink);
+    box-shadow:var(--shadow);
+  }
+  .result-safe{ background:var(--mint); color:var(--ink); }
+  .result-fail{ background:var(--red); color:#fff; }
+
+  .pitch-compare{ display:flex; justify-content:center; align-items:center; gap:18px; margin:6px 0; }
+  .pitch-box{ text-align:center; }
+  .pitch-box .num{ font-size:2.1rem; font-weight:900; }
+  .pitch-box .cap{ font-size:.7rem; font-weight:800; color:#6a5a8a; }
+  .arrow{ font-size:1.6rem; font-weight:900; color:var(--purple); }
+
+  ul.playlist{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  ul.playlist li{
+    display:flex; align-items:center; gap:10px;
+    border:3px solid var(--ink); border-radius:14px; padding:8px 10px; background:#fff;
+  }
+  ul.playlist li .n{ font-weight:900; color:var(--purple); width:1.6em; text-align:center;}
+  ul.playlist li .who{ flex:1; font-weight:800; font-size:.9rem;}
+  ul.playlist li .hz{ font-weight:800; font-size:.8rem; color:#6a5a8a;}
+  ul.playlist li.current{ outline:3px solid var(--yellow); }
+
+  .final-title{ text-align:center; font-size:2.2rem; font-weight:900; color:#fff; text-shadow:3px 3px 0 var(--ink); }
+  .final-title.is-clear{
+    background:linear-gradient(90deg,#FFD23F,#FF3D8A,#7B2FF7,#2BFFC6,#FFD23F);
+    background-size:400% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:rainbow 3s linear infinite;
+    font-size:2.6rem;
+  }
+  @keyframes rainbow{ 0%{background-position:0% 50%;} 100%{background-position:400% 50%;} }
+  .final-title.is-fail{ color:#cfc5e0; }
+  .final-sub{ text-align:center; color:#fff; font-weight:800; opacity:.9; margin-top:-10px; }
+  .final-badge{
+    text-align:center; font-weight:900; font-size:1.1rem;
+    padding:10px; border-radius:14px; border:3px solid var(--ink);
+    margin-top:2px;
+  }
+  .final-badge.is-clear{ background:var(--yellow); }
+  .final-badge.is-fail{ background:#e4dcf5; }
+  .best-banner{
+    text-align:center; font-weight:900; font-size:1rem; color:var(--ink);
+    background:linear-gradient(135deg,var(--mint),#9dffe4);
+    border:3px solid var(--ink); border-radius:14px; padding:8px; margin-top:6px;
+  }
+
+  .suspense-wrap{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+    cursor:pointer;
+  }
+  .suspense-text{
+    color:#fff; font-weight:900; font-size:2.2rem; text-shadow:3px 3px 0 var(--ink);
+    animation:suspense-pulse 1s ease-in-out infinite;
+  }
+  @keyframes suspense-pulse{ 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.08);} }
+  .suspense-hint{ color:#fff; font-weight:800; font-size:.95rem; opacity:.85; visibility:hidden; }
+  .suspense-hint.show{ visibility:visible; animation:blink 1s step-start infinite; }
+  @keyframes blink{ 50%{ opacity:.3; } }
+
+  .rank-badge{
+    text-align:center; font-weight:900; font-size:2.4rem;
+    padding:22px 14px; border-radius:20px; border:4px solid var(--ink); margin-top:8px;
+    box-shadow:var(--shadow);
+  }
+  .rank-good{ background:#dff0ff; color:#2b6cb0; }
+  .rank-nice{ background:#d7f7e8; color:#0f9d67; }
+  .rank-cool{ background:#e3d9ff; color:var(--purple); }
+  .rank-great{ background:#ffd0e6; color:var(--pink); }
+  .rank-excellent{ background:#ffe3a8; color:#a3690a; }
+  .rank-miracle{
+    background:linear-gradient(90deg,#FFD23F,#FF3D8A,#7B2FF7,#2BFFC6,#FFD23F);
+    background-size:400% 100%; animation:rainbow 2s linear infinite;
+    color:#fff; text-shadow:1px 1px 0 var(--ink);
+  }
+
+  .quit-btn{
+    align-self:center; background:none; border:none; cursor:pointer;
+    color:rgba(255,255,255,.85); font-weight:800; font-size:.85rem;
+    text-decoration:underline; padding:8px 16px;
+  }
+  .footer-note{ text-align:center; color:rgba(255,255,255,.75); font-size:.7rem; margin-top:auto; padding-top:14px; }
+  .row-2{ display:flex; gap:10px; }
+  .row-2 > *{ flex:1; }
+  .odai-mode-row{ display:flex; gap:8px; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== SETUP SCREEN ===== -->
+  <section class="screen active" id="screen-setup">
+    <h1 class="logo">声をageて<br>いきまっしょい</h1>
+    <div class="logo-sub">VOICE UP PARTY GAME</div>
+
+    <div class="card">
+      <label class="field-label">🎮 モード</label>
+      <div class="chip-row" id="modeChips">
+        <button type="button" class="chip selected" data-mode="multi" aria-pressed="true">みんなで</button>
+        <button type="button" class="chip" data-mode="solo" aria-pressed="false">ひとりで</button>
+        <button type="button" class="chip" data-mode="vs" aria-pressed="false">⚔️ 対戦</button>
+      </div>
+      <div class="mode-desc" id="modeDesc"></div>
+    </div>
+
+    <div class="card" id="playerCard">
+      <label class="field-label">👥 プレイヤー</label>
+      <div id="playerListArea"></div>
+      <button type="button" class="btn-flat" id="addPlayerBtn" style="width:100%; margin-bottom:16px;">＋ プレイヤーを追加</button>
+
+      <label class="field-label">🔀 順番</label>
+      <div class="chip-row" id="orderChips">
+        <button type="button" class="chip selected" data-order="random" aria-pressed="true">ランダム</button>
+        <button type="button" class="chip" data-order="sequential" aria-pressed="false">順送り</button>
+      </div>
+
+      <button type="button" class="btn-flat" id="resetPlayersBtn" style="width:100%;">🔄 人数・名前をリセット</button>
+    </div>
+
+    <div class="card" id="statsCard">
+      <label class="field-label" id="bestLabel">🏆 みんなのベスト</label>
+      <div class="solo-best" id="soloBestDisplay">0 回</div>
+      <label class="field-label">📜 これまでの記録（最新30件）</label>
+      <ul class="solo-history" id="soloHistoryList"></ul>
+    </div>
+
+    <div class="card">
+      <label class="field-label" id="odaiFieldLabel">🎤 お題</label>
+      <div class="odai-mode-row">
+        <button type="button" class="chip selected" data-odai="preset" id="odaiPresetChip" aria-pressed="true">用意されたお題</button>
+        <button type="button" class="chip" data-odai="custom" id="odaiCustomChip" aria-pressed="false">自分で入力</button>
+      </div>
+      <div id="odaiPresetArea">
+        <div class="chip-row" id="odaiPresetPreview"></div>
+        <button type="button" class="btn-flat" id="reshuffleOdai" style="width:100%;">🎲 別のお題にする</button>
+      </div>
+      <div id="odaiCustomArea" style="display:none;">
+        <input type="text" id="odaiCustomInput" maxlength="40" placeholder="例：好きなアニメは？">
+      </div>
+    </div>
+
+    <div id="micStatus" style="display:none;" class="card"></div>
+    <button class="btn btn-main" id="startGameBtn">▶ ゲームスタート</button>
+    <div class="footer-note">🎙️ マイクの許可が必要です。声が出せる環境で遊んでね<br>録音はこの端末の中だけで処理され、送信されません</div>
+  </section>
+
+  <!-- ===== GAME SCREEN ===== -->
+  <section class="screen" id="screen-game">
+    <div class="turn-info">
+      <div class="pill" id="diffPill">みんなで</div>
+      <div class="pill" id="countPill">0 回目</div>
+    </div>
+
+    <div class="topic-banner">
+      <div class="odai-label">おだい</div>
+      <div class="odai-text" id="odaiText">-</div>
+    </div>
+
+    <div class="vs-board" id="vsBoard" style="display:none;"></div>
+
+    <div class="player-name" id="currentPlayerName">-</div>
+
+    <div class="card prev-block" id="prevBlock">
+      <button class="play-btn" id="prevPlayBtn" aria-label="前の音声を再生">▶</button>
+      <div class="prev-info">
+        <div class="lbl" id="prevLabel">前の音声</div>
+        <div class="val" id="prevPitchVal">- Hz</div>
+      </div>
+    </div>
+
+    <div class="meter-wrap">
+      <div class="meter-track"><div class="meter-fill" id="liveMeter"></div></div>
+      <div class="meter-label">LIVE</div>
+    </div>
+
+    <div class="record-zone">
+      <button class="mic-btn" id="micBtn" aria-label="録音する">🎤</button>
+      <div class="mic-hint" id="micHint" aria-live="polite">ボタンを押して録音開始</div>
+    </div>
+    <button type="button" class="quit-btn" id="quitBtn">設定に戻る（記録は残りません）</button>
+  </section>
+
+  <!-- ===== SUSPENSE SCREEN ===== -->
+  <section class="screen" id="screen-suspense">
+    <div class="suspense-wrap" id="suspenseWrap">
+      <div class="suspense-text">結果は…？</div>
+      <div class="suspense-hint" id="suspenseHint">タップして見る</div>
+    </div>
+  </section>
+
+  <!-- ===== JUDGE SCREEN ===== -->
+  <section class="screen" id="screen-judge">
+    <h1 class="logo" style="font-size:1.8rem;">判定！</h1>
+    <div class="card">
+      <div class="pitch-compare">
+        <div class="pitch-box">
+          <div class="cap" id="judgePrevCap">まえの人</div>
+          <div class="num" id="judgePrevHz">-</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="pitch-box">
+          <div class="cap" id="judgeCurName">きみ</div>
+          <div class="num" id="judgeCurHz">-</div>
+        </div>
+      </div>
+      <div class="result-badge" id="resultBadge">SAFE!</div>
+      <div class="rank-badge" id="rankBadge" style="display:none;"></div>
+    </div>
+    <button class="btn btn-main" id="nextTurnBtn">つぎへ ▶</button>
+  </section>
+
+  <!-- ===== FINAL SCREEN ===== -->
+  <section class="screen" id="screen-final">
+    <div class="final-title" id="finalTitle">CLEAR!</div>
+    <div class="final-badge" id="finalBadge">Normal クリア</div>
+    <div class="final-comment" id="finalComment"></div>
+    <div class="final-sub" id="finalSub">おだい「-」</div>
+    <div class="best-banner" id="bestBanner" style="display:none;">🏆 自己ベスト更新！</div>
+    <div class="card" id="vsStandingsCard" style="display:none;">
+      <label class="field-label">🏅 最終順位</label>
+      <ul class="vs-standings" id="vsStandings"></ul>
+    </div>
+    <div class="card">
+      <label class="field-label">🎧 みんなの回答プレイリスト</label>
+      <ul class="playlist" id="playlist"></ul>
+      <button class="btn btn-mint" id="playAllBtn" style="margin-top:12px;">▶ 全部きく</button>
+    </div>
+    <button class="btn btn-sub" id="playAgainBtn">🔁 もういちど</button>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- CONFIG ----------
+  // milestone comments shown on the result screen, keyed by total successful
+  // clears reached. Looked up via getMilestoneComment() — finds the highest
+  // threshold <= the score. Below 5, no comment is shown.
+  const MILESTONE_COMMENTS = [
+    [5,   '生まれたての子鹿レベル'],
+    [10,  '音痴の入口'],
+    [15,  '喉、絶好調'],
+    [20,  '喉に隠しダイヤル搭載'],
+    [25,  '喉にオクターブ切り替えスイッチ'],
+    [30,  'アナログ変声機'],
+    [35,  '喉に楽器内蔵疑惑'],
+    [40,  '喉のロールス・ロイス'],
+    [45,  '喉、国宝級'],
+    [50,  '喉から異次元'],
+    [55,  '喉に潜む超合金'],
+    [60,  '喉、異世界召喚済み'],
+    [65,  '喉が別次元と契約'],
+    [70,  '喉、進化の最終形態'],
+    [75,  '喉に宇宙が宿る'],
+    [80,  '喉、伝説の楽器認定'],
+    [85,  '喉、時空を歌う'],
+    [90,  '喉、神話入り'],
+    [95,  '喉、この世のバグ'],
+    [100, '喉、殿堂入り'],
+  ];
+  const MILESTONE_TRANSCEND_THRESHOLD = 105;
+  const MILESTONE_TRANSCEND_COMMENT = '喉は那由他へ…';
+
+  function getMilestoneComment(score){
+    if(score < MILESTONE_COMMENTS[0][0]) return null;
+    if(score >= MILESTONE_TRANSCEND_THRESHOLD) return MILESTONE_TRANSCEND_COMMENT;
+    let result = null;
+    for(const [threshold, comment] of MILESTONE_COMMENTS){
+      if(score >= threshold) result = comment; else break;
+    }
+    return result;
+  }
+
+  const ODAI_PRESETS = [
+    "かっこいい苗字","珍しい苗字","好きなキャラクター","好きな映画","好きな小説",
+    "好きなマンガ","好きな有名人","好きなアーティスト","行きたい場所",
+    "ファンタジー作品に出てくるキャラクター名","ペットにつけがちな名前",
+    "命名ランキングに出てきそうな名前","キラキラネーム","好きな食べ物","好きな飲み物",
+    "カバンに入っていそうなもの","小学校にあるもの","無人島に持っていくと便利なもの",
+    "家にある家具・家電","コンビニにあるもの","公園にあるもの","よくある苗字",
+    "アメリカ人の名前","おじいちゃん・おばあちゃん世代にいそうな名前","好きなお菓子",
+    "好きなスイーツ","ペットボトルの飲み物の商品名","お寿司のネタ","お弁当のおかず",
+    "お祭りの屋台で売っているもの","田舎の家にありそうなもの",
+    "小学生のポケットに入っていそうなもの","お金持ちの家にありそうなもの",
+    "引き出しに入っていそうなもの","車に乗っていそうなもの","動物園にいる動物",
+    "冷蔵庫に入っていそうなもの","昔話・童話のタイトル","定番のお土産",
+    "旅行に持っていくもの","つい撮影しちゃうもの","具合悪い時の症状","あいさつの種類",
+    "映画でありがちなセリフ","言われたら嬉しい言葉","煽り文句","言われて腹立つ言葉",
+    "悪口","休みの日にする事","暇な時にする事","水族館にいる生き物",
+    "乗ってみたい乗り物","強そうな生き物","弱そうな生き物","好きな野菜","好きな果物",
+    "やってみたいスポーツ","演奏出来たらかっこいい楽器","海にいる生き物","山にいる生き物",
+    "方言といえば","好きなアニメ","好きなゲーム","今ほしいもの",
+    "お金があったら買いたいもの","大金持ちになったら買いたいもの、やりたい事"
+  ];
+
+  const SOLO_ODAI_PRESETS = [
+    "マチュピチュ","アセトアミノフェン","バルバロッサ","モヘンジョダロ","カッパドキア",
+    "マダガスカル","ティティカカ湖","グアテマラ","ガラパゴス","カリマンタン",
+    "ブエノスアイレス","イスタンブール","サマルカンド","コパカバーナ","フォッサマグナ",
+    "長万部（おしゃまんべ）","カルデラ","御徒町（おかちまち）","宗谷岬（そうやみさき）",
+    "比叡山（ひえいざん）","壇ノ浦（だんのうら）","姉崎（あねがさき）","メソポタミア",
+    "マグナカルタ","カルタゴ","ルネサンス","プロレタリアート","アパルトヘイト","パンゲア",
+    "ビザンツ","アステカ","レコンキスタ","ハムラビ法典",
+    "墾田永年私財法（こんでんえいねんしざいほう）","参勤交代","廃藩置県","御成敗式目",
+    "和同開珎（わどうかいちん）","遣隋使","大政奉還","冠位十二階","刀狩","武家諸法度",
+    "生類憐みの令","ツタンカーメン","クレオパトラ","チンギスハン","ガリレオ・ガリレイ",
+    "チェ・ゲバラ","ビスマルク","ザビエル","セリヌンティウス","ペリー","ミトコンドリア",
+    "プラナリア","ポリフェノール","フェノールフタレイン","カプサイシン","パラメシウム",
+    "アメーバ","アンモナイト","ベンゼン環","ペニシリン","ドーパミン","セロトニン",
+    "アドレナリン","デオキシリボ核酸","ナトリウム","マトリョーシカ","ポルターガイスト",
+    "ラグナロク","エクスカリバー","バルキリー","曼荼羅（まんだら）","領域展開",
+    "蛙化現象","ペッパーミル","バ美肉（ばびにく）","スパチャ","タイパ","ブラボー",
+    "地球沸騰化（ちきゅうふっとうか）","メタバース","ワンチャン","推し活","ヌン活",
+    "草生える","てぇてぇ","なぁぜなぁぜ","かわちい","ひき肉です","限界突破","飛ぶぞ",
+    "レベチ","チルい","限界オタク","マウント"
+  ];
+
+  // ---------- STATE ----------
+  let state = {
+    mode: 'multi', // 'multi' | 'solo'
+    order: 'random',
+    odaiMode: 'preset',
+    odaiPreview: pickRandomOdai('multi'),
+    odaiCustom: '',
+    playerNames: ['プレイヤー1','プレイヤー2','プレイヤー3'], // persistent multi-mode roster, edited on setup screen
+    gamePlayerNames: [], // names actually used for the game in progress (multi roster, or ['きみ'] for solo)
+    turnOrder: [],
+    topic: '',
+    clearCount: 0,
+    turnIdx: 0,
+    answers: [], // {name, blob, url, hz, roundIndex}
+    vs: null, // battle-mode bookkeeping: {alive[], lastAns[], rounds[], elim[], roundNo}
+    audioCtx: null,
+  };
+
+  function pickRandomOdai(mode, exclude){
+    const list = mode === 'solo' ? SOLO_ODAI_PRESETS : ODAI_PRESETS;
+    let pick = list[Math.floor(Math.random()*list.length)];
+    // reshuffling into the same topic looks like the button did nothing
+    for(let i=0; i<10 && pick === exclude; i++){
+      pick = list[Math.floor(Math.random()*list.length)];
+    }
+    return pick;
+  }
+
+  // ---------- SELF BEST RECORD + HISTORY (localStorage, per mode) ----------
+  // prefix: 'solo' or 'coop' — each mode keeps its own best score + history,
+  // since they aren't comparable to each other.
+  const HISTORY_MAX = 30;
+  const store = {
+    get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+    set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ /* record just won't persist */ } }
+  };
+  function bestKey(prefix){ return 'koeage_' + prefix + '_best'; }
+  function historyKey(prefix){ return 'koeage_' + prefix + '_history'; }
+  function modePrefix(){ return state.mode === 'solo' ? 'solo' : 'coop'; }
+
+  function getBest(prefix){
+    const v = parseInt(store.get(bestKey(prefix)) || '0', 10);
+    return isNaN(v) ? 0 : v;
+  }
+  function getHistory(prefix){
+    try{
+      const arr = JSON.parse(store.get(historyKey(prefix)) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    }catch(e){
+      return [];
+    }
+  }
+  function saveResult(prefix, score){
+    const best = getBest(prefix);
+    const isNewBest = score > best;
+    if(isNewBest){
+      store.set(bestKey(prefix), String(score));
+    }
+    const history = getHistory(prefix);
+    history.unshift({ score, date: Date.now() });
+    while(history.length > HISTORY_MAX){ history.pop(); }
+    store.set(historyKey(prefix), JSON.stringify(history));
+    return isNewBest;
+  }
+  function renderStats(){
+    $('bestLabel').textContent = state.mode === 'solo' ? '🏆 自己ベスト' : '🏆 みんなのベスト';
+    const prefix = modePrefix();
+    const best = getBest(prefix);
+    $('soloBestDisplay').textContent = `${best} 回`;
+    const history = getHistory(prefix);
+    const listEl = $('soloHistoryList');
+    if(history.length === 0){
+      listEl.innerHTML = '<li class="solo-history-empty">まだ記録がありません。まずは1回挑戦してみよう！</li>';
+      return;
+    }
+    listEl.innerHTML = history.map((h, i)=>{
+      const d = new Date(h.date);
+      const dateStr = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      const isBest = h.score === best && h.score > 0;
+      return `<li><span class="rank-no">${i+1}</span><span class="score${isBest?' is-best':''}">${h.score}回${isBest?' 🏆':''}</span><span class="date">${dateStr}</span></li>`;
+    }).join('');
+  }
+
+  // ---------- HELPERS ----------
+  function $(id){ return document.getElementById(id); }
+  function showScreen(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    $(id).classList.add('active');
+  }
+
+  const PLAYER_MIN = 2;
+  const PLAYER_MAX = 10;
+  const DEFAULT_PLAYER_NAMES = ['プレイヤー1','プレイヤー2','プレイヤー3'];
+
+  function renderPlayerList(){
+    const area = $('playerListArea');
+    area.innerHTML = '';
+    state.playerNames.forEach((name, i)=>{
+      const row = document.createElement('div');
+      row.className = 'player-row';
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.dataset.idx = i; inp.value = name;
+      inp.placeholder = `プレイヤー${i+1}`; inp.maxLength = 12;
+      inp.setAttribute('aria-label', `プレイヤー${i+1}の名前`);
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'player-remove-btn'; rm.dataset.idx = i;
+      rm.textContent = '－'; rm.disabled = state.playerNames.length <= PLAYER_MIN;
+      rm.setAttribute('aria-label', `プレイヤー${i+1}を削除`);
+      row.appendChild(inp); row.appendChild(rm);
+      area.appendChild(row);
+    });
+    area.querySelectorAll('input').forEach(inp=>{
+      inp.addEventListener('input', ()=>{
+        const idx = parseInt(inp.dataset.idx,10);
+        state.playerNames[idx] = inp.value.trim() || `プレイヤー${idx+1}`;
+        savePlayers();
+      });
+    });
+    area.querySelectorAll('.player-remove-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(state.playerNames.length <= PLAYER_MIN) return;
+        const idx = parseInt(btn.dataset.idx,10);
+        state.playerNames.splice(idx,1);
+        savePlayers();
+        renderPlayerList();
+      });
+    });
+    $('addPlayerBtn').disabled = state.playerNames.length >= PLAYER_MAX;
+  }
+  function savePlayers(){
+    store.set('koeage_players', JSON.stringify(state.playerNames));
+    store.set('koeage_order', state.order);
+  }
+  (function loadPlayers(){
+    try{
+      const saved = JSON.parse(store.get('koeage_players') || 'null');
+      if(Array.isArray(saved) && saved.length >= PLAYER_MIN && saved.length <= PLAYER_MAX
+         && saved.every(n => typeof n === 'string' && n.trim())){
+        state.playerNames = saved.map(n => n.slice(0,12));
+      }
+    }catch(e){}
+    const savedOrder = store.get('koeage_order');
+    if(savedOrder === 'random' || savedOrder === 'sequential') state.order = savedOrder;
+    document.querySelectorAll('#orderChips .chip').forEach(c=>{
+      const on = c.dataset.order === state.order;
+      c.classList.toggle('selected', on);
+      c.setAttribute('aria-pressed', String(on));
+    });
+  })();
+  renderPlayerList();
+
+  $('addPlayerBtn').addEventListener('click', ()=>{
+    if(state.playerNames.length >= PLAYER_MAX) return;
+    state.playerNames.push(`プレイヤー${state.playerNames.length+1}`);
+    savePlayers();
+    renderPlayerList();
+  });
+
+  $('resetPlayersBtn').addEventListener('click', ()=>{
+    state.playerNames = DEFAULT_PLAYER_NAMES.slice();
+    savePlayers();
+    renderPlayerList();
+  });
+
+  const MODE_DESCRIPTIONS = {
+    multi: 'みんなで順番に、前の人より高い声を出していくモード。前の人を超えられない人が出たら終了。何回つづけられるかに挑戦！',
+    solo: 'ひとりで、同じ言葉を毎回高くしながら言い続けるモード。前回より高く言えなくなったら終了。自己ベストを目指そう！',
+    vs: '全員が「自分の前回の声」より高く出していく対戦モード。超えられなかった人は脱落し、最後まで残った人が優勝！'
+  };
+  $('modeDesc').textContent = MODE_DESCRIPTIONS[state.mode];
+
+  document.querySelectorAll('#modeChips .chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('#modeChips .chip').forEach(c=>{ c.classList.remove('selected'); c.setAttribute('aria-pressed','false'); });
+      chip.classList.add('selected'); chip.setAttribute('aria-pressed','true');
+      state.mode = chip.dataset.mode;
+      $('modeDesc').textContent = MODE_DESCRIPTIONS[state.mode];
+      const isSolo = state.mode === 'solo';
+      const isVs = state.mode === 'vs';
+      $('playerCard').style.display = isSolo ? 'none' : 'block';
+      $('statsCard').style.display = isVs ? 'none' : 'block';
+      $('odaiFieldLabel').textContent = isSolo ? '🎤 お題（毎回これを高くなるように言おう）' : '🎤 お題';
+      if(!isVs) renderStats();
+      // switch the preset preview to the list matching the new mode
+      state.odaiPreview = pickRandomOdai(state.mode);
+      renderOdaiPreview();
+    });
+  });
+
+  document.querySelectorAll('#orderChips .chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('#orderChips .chip').forEach(c=>{ c.classList.remove('selected'); c.setAttribute('aria-pressed','false'); });
+      chip.classList.add('selected'); chip.setAttribute('aria-pressed','true');
+      state.order = chip.dataset.order;
+      savePlayers();
+    });
+  });
+
+  function renderOdaiPreview(){
+    const el = $('odaiPresetPreview');
+    el.innerHTML = '';
+    const chip = document.createElement('div');
+    chip.className = 'chip selected'; chip.style.cursor = 'default';
+    chip.textContent = state.odaiPreview;
+    el.appendChild(chip);
+  }
+  renderOdaiPreview();
+  $('reshuffleOdai').addEventListener('click', ()=>{
+    state.odaiPreview = pickRandomOdai(state.mode, state.odaiPreview);
+    renderOdaiPreview();
+  });
+
+  $('odaiPresetChip').addEventListener('click', ()=>{
+    state.odaiMode = 'preset';
+    $('odaiPresetChip').classList.add('selected'); $('odaiPresetChip').setAttribute('aria-pressed','true');
+    $('odaiCustomChip').classList.remove('selected'); $('odaiCustomChip').setAttribute('aria-pressed','false');
+    $('odaiPresetArea').style.display='block';
+    $('odaiCustomArea').style.display='none';
+  });
+  $('odaiCustomChip').addEventListener('click', ()=>{
+    state.odaiMode = 'custom';
+    $('odaiCustomChip').classList.add('selected'); $('odaiCustomChip').setAttribute('aria-pressed','true');
+    $('odaiPresetChip').classList.remove('selected'); $('odaiPresetChip').setAttribute('aria-pressed','false');
+    $('odaiPresetArea').style.display='none';
+    $('odaiCustomArea').style.display='block';
+  });
+
+  renderStats();
+
+  function setMicStatus(msg, isError){
+    const el = $('micStatus');
+    el.style.display = 'block';
+    el.style.background = isError ? '#FFE3E6' : '#FFF4F9';
+    el.style.borderColor = isError ? 'var(--red)' : 'var(--ink)';
+    el.innerHTML = `<div style="font-weight:800; font-size:.9rem; ${isError?'color:var(--red);':''}">${msg}</div>`;
+  }
+
+  $('startGameBtn').addEventListener('click', async ()=>{
+    const btn = $('startGameBtn');
+    if(state.odaiMode === 'custom' && !$('odaiCustomInput').value.trim()){
+      setMicStatus('⚠️ お題が空っぽです。入力するか「用意されたお題」に切り替えてね。', true);
+      $('odaiCustomInput').focus();
+      return;
+    }
+    if(typeof MediaRecorder === 'undefined'){
+      setMicStatus('⚠️ このブラウザは録音（MediaRecorder）に対応していません。新しいブラウザで開いてね。', true);
+      return;
+    }
+    btn.disabled = true;
+    setMicStatus('🎤 マイクを準備中…（許可ダイアログが出たら「許可」を選んでね）', false);
+
+    try{
+      // build the roster actually used for this game
+      state.gamePlayerNames = state.mode === 'solo' ? ['きみ'] : state.playerNames.slice();
+      const orderSetting = state.mode === 'solo' ? 'sequential' : state.order;
+
+      // build topic
+      state.topic = state.odaiMode === 'custom'
+        ? $('odaiCustomInput').value.trim()
+        : state.odaiPreview;
+
+      // build turn order
+      let idxArr = state.gamePlayerNames.map((_,i)=>i);
+      if(orderSetting === 'random'){
+        for(let i=idxArr.length-1;i>0;i--){
+          const j = Math.floor(Math.random()*(i+1));
+          [idxArr[i],idxArr[j]] = [idxArr[j],idxArr[i]];
+        }
+      }
+      state.turnOrder = idxArr;
+      state.clearCount = 0;
+      state.turnIdx = 0;
+      state.answers = [];
+      state.vs = state.mode === 'vs' ? {
+        alive: state.gamePlayerNames.map(()=>true),
+        lastAns: state.gamePlayerNames.map(()=>null),
+        rounds: state.gamePlayerNames.map(()=>0),
+        elim: [],
+        roundNo: 1
+      } : null;
+
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+        setMicStatus('⚠️ このページはマイクを使えない状態です。https:// で始まるアドレス（またはlocalhost）で開いているか確認してね。ブラウザのアドレスバーに直接ファイルを開いている場合（file://）は、簡易サーバー経由や公開URL経由で開き直してみてください。', true);
+        btn.disabled = false;
+        return;
+      }
+
+      await ensureMic();
+      requestWakeLock();
+      setMicStatus('✅ マイクOK！スタートします', false);
+      btn.disabled = false;
+      showScreen('screen-game');
+      setupTurn();
+    }catch(err){
+      console.error(err);
+      let msg = '⚠️ マイクを使えませんでした。';
+      if(err && err.name === 'NotAllowedError'){
+        msg += 'マイクの使用が許可されていません。ブラウザのサイト設定からマイクを「許可」にしてリロードしてね。';
+      } else if(err && err.name === 'NotFoundError'){
+        msg += 'マイクが見つかりませんでした。デバイスにマイクが接続/搭載されているか確認してね。';
+      } else {
+        msg += `(${err && err.message ? err.message : '不明なエラー'})`;
+      }
+      setMicStatus(msg, true);
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- AUDIO / MIC ----------
+  let mediaStream = null;
+  let audioCtx = null;
+
+  async function ensureMic(){
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') await audioCtx.resume();
+    if(mediaStream) return mediaStream;
+    // echo cancellation / noise suppression / auto gain are tuned for calls and
+    // can squash or shift a sung/spoken pitch — ask for the raw voice instead
+    mediaStream = await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false
+    }});
+    return mediaStream;
+  }
+  function releaseMic(){
+    if(mediaStream){
+      mediaStream.getTracks().forEach(t=>t.stop());
+      mediaStream = null;
+    }
+  }
+  // keep the screen awake while everyone is thinking / passing the phone
+  let wakeLock = null;
+  async function requestWakeLock(){
+    try{
+      if('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    }catch(e){ /* not fatal */ }
+  }
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState === 'visible' && wakeLock !== null) requestWakeLock();
+  });
+
+  // Recording state
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let analyser = null;
+  let sourceNode = null;
+  let liveDataArray = null;
+  let silenceTimer = null;
+  let hasSpokenYet = false;
+  let recordingActive = false;
+  let animFrameId = null;
+
+  const SILENCE_RMS = 0.015;     // volume threshold to count as "speaking"
+  const SILENCE_HOLD_MS = 900;   // how long silence must persist to auto-stop
+  const MIN_RECORD_MS = 400;     // minimum recording length safeguard
+  const MAX_RECORD_MS = 15000;   // hard cap: noisy rooms may never go "silent"
+  let recordStartTime = 0;
+  let peakRms = 0;
+
+  function startRecording(){
+    stopPlayback(); // the previous voice must not leak from the speaker into this take
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    recordedChunks = [];
+    hasSpokenYet = false;
+    peakRms = 0;
+    recordingActive = true;
+    recordStartTime = Date.now();
+
+    sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    sourceNode.connect(analyser);
+    liveDataArray = new Float32Array(analyser.fftSize);
+
+    mediaRecorder = new MediaRecorder(mediaStream);
+    mediaRecorder.ondataavailable = (e)=>{ if(e.data.size>0) recordedChunks.push(e.data); };
+    mediaRecorder.onerror = ()=>{
+      recordingActive = false;
+      if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer=null; }
+      if(animFrameId){ cancelAnimationFrame(animFrameId); animFrameId=null; }
+      if(sourceNode) sourceNode.disconnect();
+      $('micBtn').classList.remove('recording','processing');
+      $('micHint').textContent = '録音でエラーが起きた…もう一度押してね';
+    };
+    mediaRecorder.start();
+
+    $('micBtn').classList.add('recording');
+    $('micHint').textContent = '話してください…（静かになると自動で止まる／もう一度押しても止まる）';
+
+    monitorLevel();
+  }
+
+  function monitorLevel(){
+    if(!recordingActive) return;
+    analyser.getFloatTimeDomainData(liveDataArray);
+    let sumSq = 0;
+    for(let i=0;i<liveDataArray.length;i++){ sumSq += liveDataArray[i]*liveDataArray[i]; }
+    const rms = Math.sqrt(sumSq/liveDataArray.length);
+
+    // update live meter (0..1 mapped roughly)
+    const pct = Math.min(100, Math.max(4, rms*400));
+    $('liveMeter').style.height = pct + '%';
+
+    if(rms > peakRms) peakRms = rms;
+    const now = Date.now();
+    if(now - recordStartTime >= MAX_RECORD_MS){
+      stopRecording();
+      return;
+    }
+    // "silence" is relative to how loud this take actually got, so a quiet
+    // voice in a quiet room still ends, and a loud room does not end it early
+    const silenceLevel = Math.max(SILENCE_RMS, peakRms * 0.12);
+    if(rms > silenceLevel){
+      hasSpokenYet = true;
+      if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer = null; }
+    } else if(hasSpokenYet && !silenceTimer && (now-recordStartTime) > MIN_RECORD_MS){
+      silenceTimer = setTimeout(()=>{ stopRecording(); }, SILENCE_HOLD_MS);
+    }
+
+    animFrameId = requestAnimationFrame(monitorLevel);
+  }
+
+  function stopRecording(){
+    if(!recordingActive) return;
+    recordingActive = false;
+    if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer=null; }
+    if(animFrameId){ cancelAnimationFrame(animFrameId); animFrameId=null; }
+    $('liveMeter').style.height = '4%';
+    $('micBtn').classList.remove('recording');
+    $('micBtn').classList.add('processing');
+    $('micHint').textContent = '解析中…';
+
+    mediaRecorder.onstop = async ()=>{
+      sourceNode.disconnect();
+      const blob = new Blob(recordedChunks, {type: mediaRecorder.mimeType || 'audio/webm'});
+      await processRecording(blob);
+    };
+    mediaRecorder.stop();
+  }
+
+  $('micBtn').addEventListener('click', ()=>{
+    if($('micBtn').classList.contains('processing')) return;
+    if(recordingActive){
+      // manual stop — but guard against an accidental instant double-tap
+      if((Date.now()-recordStartTime) < MIN_RECORD_MS) return;
+      stopRecording();
+      return;
+    }
+    startRecording();
+  });
+
+  // ---------- PITCH ANALYSIS ----------
+  async function decodeToBuffer(blob){
+    const arrBuf = await blob.arrayBuffer();
+    return await audioCtx.decodeAudioData(arrBuf.slice(0));
+  }
+
+  function trimSilence(channelData, sampleRate){
+    const frameSize = Math.floor(sampleRate*0.02); // 20ms frames
+    // threshold relative to the loudest frame, so quiet takes are not trimmed away
+    let peakFrameRms = 0;
+    for(let f=0; f<Math.floor(channelData.length/frameSize); f++){
+      const seg = channelData.subarray(f*frameSize,(f+1)*frameSize);
+      let sumSq=0; for(let i=0;i<seg.length;i++) sumSq+=seg[i]*seg[i];
+      const rms = Math.sqrt(sumSq/seg.length);
+      if(rms > peakFrameRms) peakFrameRms = rms;
+    }
+    const threshold = Math.max(0.008, peakFrameRms * 0.15);
+    let startFrame = 0, endFrame = Math.floor(channelData.length/frameSize)-1;
+    const totalFrames = Math.floor(channelData.length/frameSize);
+
+    for(let f=0; f<totalFrames; f++){
+      const seg = channelData.subarray(f*frameSize,(f+1)*frameSize);
+      let sumSq=0; for(let i=0;i<seg.length;i++) sumSq+=seg[i]*seg[i];
+      const rms = Math.sqrt(sumSq/seg.length);
+      if(rms > threshold){ startFrame = f; break; }
+    }
+    for(let f=totalFrames-1; f>=0; f--){
+      const seg = channelData.subarray(f*frameSize,(f+1)*frameSize);
+      let sumSq=0; for(let i=0;i<seg.length;i++) sumSq+=seg[i]*seg[i];
+      const rms = Math.sqrt(sumSq/seg.length);
+      if(rms > threshold){ endFrame = f; break; }
+    }
+
+    // pad the cut points: a bit more lead-in than trail, since onsets get
+    // clipped more often than the tail when people start speaking quickly
+    const leadPad = Math.floor(sampleRate*0.1);   // 0.1s before detected start
+    const tailPad = Math.floor(sampleRate*0.06);  // 0.06s after detected end
+    const rawStart = Math.max(0, startFrame*frameSize - leadPad);
+    const rawEnd = Math.min(channelData.length, (endFrame+1)*frameSize + tailPad);
+    if(rawEnd <= rawStart) return {data: channelData, start:0, end:channelData.length};
+
+    // copy (not just subarray) so we can safely fade the edges without
+    // touching the original decoded buffer
+    const out = Float32Array.from(channelData.subarray(rawStart, rawEnd));
+
+    // short fade in/out (~8ms) to avoid audible clicks/pops at the new edges
+    const fadeSamples = Math.min(Math.floor(sampleRate*0.008), Math.floor(out.length/4));
+    for(let i=0;i<fadeSamples;i++){
+      const g = i/fadeSamples;
+      out[i] *= g;
+      out[out.length-1-i] *= g;
+    }
+
+    return {data: out, start: rawStart, end: rawEnd};
+  }
+
+  // downsample by averaging each output sample's input window (a crude
+  // low-pass) — plain decimation/linear interpolation folds harmonics back
+  // into the voice band and can pull the pitch estimate off
+  function downsample(buffer, originalRate, targetRate){
+    if(targetRate >= originalRate) return {data: buffer, rate: originalRate};
+    const ratio = originalRate/targetRate;
+    const newLength = Math.floor(buffer.length/ratio);
+    const result = new Float32Array(newLength);
+    for(let i=0;i<newLength;i++){
+      const start = Math.floor(i*ratio);
+      const end = Math.min(buffer.length, Math.max(start+1, Math.floor((i+1)*ratio)));
+      let sum = 0;
+      for(let j=start;j<end;j++) sum += buffer[j];
+      result[i] = sum/(end-start);
+    }
+    return {data: result, rate: targetRate};
+  }
+
+  // YIN pitch detector. The previous normalized-autocorrelation version took
+  // the globally best lag, but a sustained vowel is periodic at 2x, 3x, ...
+  // the true period too, so it kept landing on a subharmonic (330Hz read as
+  // 165 or 82.5Hz in synthetic tests). YIN instead takes the FIRST lag whose
+  // cumulative-mean-normalized difference dips below a threshold, which is
+  // the true period. Synthetic harmonic tones 90-1046Hz (incl. weak
+  // fundamental, vibrato, glide, noise) all read within ~3Hz.
+  function detectPitchYin(buf, sampleRate){
+    const SIZE = buf.length;
+    let rms = 0;
+    for(let i=0;i<SIZE;i++) rms += buf[i]*buf[i];
+    rms = Math.sqrt(rms/SIZE);
+    if(rms < 0.012) return null; // too quiet / silent frame
+
+    const MIN_LAG = Math.max(2, Math.floor(sampleRate/1200)); // ~1200Hz upper bound
+    const MAX_LAG = Math.min(SIZE-1, Math.floor(sampleRate/70)); // ~70Hz lower bound
+    if(MAX_LAG <= MIN_LAG) return null;
+    const W = SIZE - MAX_LAG; // comparison window, same length for every lag
+
+    // difference function
+    const diff = new Float32Array(MAX_LAG+1);
+    for(let tau=1; tau<=MAX_LAG; tau++){
+      let sum = 0;
+      for(let j=0;j<W;j++){
+        const d = buf[j] - buf[j+tau];
+        sum += d*d;
+      }
+      diff[tau] = sum;
+    }
+    // cumulative mean normalized difference
+    const cmnd = new Float32Array(MAX_LAG+1);
+    cmnd[0] = 1;
+    let running = 0;
+    for(let tau=1; tau<=MAX_LAG; tau++){
+      running += diff[tau];
+      cmnd[tau] = running > 0 ? diff[tau]*tau/running : 1;
+    }
+    // first dip below threshold, walked to its local minimum
+    let tauEst = -1;
+    for(let tau=MIN_LAG; tau<MAX_LAG; tau++){
+      if(cmnd[tau] < 0.12){
+        while(tau+1 < MAX_LAG && cmnd[tau+1] < cmnd[tau]) tau++;
+        tauEst = tau;
+        break;
+      }
+    }
+    if(tauEst < 0){
+      // no clear period: accept the best dip only if it is still fairly deep,
+      // otherwise this frame is unvoiced/noisy and should not vote
+      let best = Infinity;
+      for(let tau=MIN_LAG; tau<MAX_LAG; tau++){
+        if(cmnd[tau] < best){ best = cmnd[tau]; tauEst = tau; }
+      }
+      if(best > 0.25) return null;
+    }
+    // parabolic interpolation around the dip: integer lags alone quantize
+    // high voices badly (at 16kHz, 400Hz steps ~10Hz per lag), which made
+    // small margins — and the MIRACLE/EXCELLENT ranks — mostly luck
+    let refinedLag = tauEst;
+    if(tauEst > MIN_LAG && tauEst < MAX_LAG-1){
+      const a = cmnd[tauEst-1], b = cmnd[tauEst], c = cmnd[tauEst+1];
+      const denom = a - 2*b + c;
+      if(denom !== 0){
+        const delta = 0.5*(a-c)/denom;
+        if(Math.abs(delta) <= 1) refinedLag = tauEst + delta;
+      }
+    }
+    const freq = sampleRate/refinedLag;
+    if(freq < 60 || freq > 1300) return null;
+    return freq;
+  }
+
+  function averagePitch(channelData, sampleRate){
+    // downsample to 16kHz: plenty above the ~1300Hz ceiling we care about,
+    // fine enough lag steps for high voices, still fast to correlate
+    const ds = downsample(channelData, sampleRate, 16000);
+    const data = ds.data, rate = ds.rate;
+
+    const frameSize = 2048;
+    const hop = 1024;
+    const frameRms = [];
+    let peakFrameRms = 0;
+    for(let start=0; start+frameSize <= data.length; start+=hop){
+      const frame = data.subarray(start, start+frameSize);
+      let sumSq=0; for(let i=0;i<frame.length;i++) sumSq+=frame[i]*frame[i];
+      const rms = Math.sqrt(sumSq/frame.length);
+      frameRms.push(rms);
+      if(rms > peakFrameRms) peakFrameRms = rms;
+    }
+    // only frames near this take's own loudness: a fixed floor rejected
+    // quiet voices outright, a fixed ceiling kept breath/consonant frames
+    const rmsFloor = Math.max(0.01, peakFrameRms * 0.35);
+    let pitches = [];
+    let fi = 0;
+    for(let start=0; start+frameSize <= data.length; start+=hop, fi++){
+      if(frameRms[fi] < rmsFloor) continue;
+      const f = detectPitchYin(data.subarray(start, start+frameSize), rate);
+      if(f) pitches.push(f);
+    }
+    if(pitches.length === 0) return null;
+
+    // use the median rather than the mean — a handful of stray octave-jump
+    // frames won't drag the average off; the median tracks the stable pitch
+    pitches.sort((a,b)=>a-b);
+    const mid = Math.floor(pitches.length/2);
+    const median = pitches.length % 2 ? pitches[mid] : (pitches[mid-1]+pitches[mid])/2;
+    return median;
+  }
+
+  async function processRecording(blob){
+    let hz = null;
+    let finalBlob = blob;
+    try{
+      const audioBuf = await decodeToBuffer(blob);
+      const channel = audioBuf.getChannelData(0);
+      const trimmed = trimSilence(channel, audioBuf.sampleRate);
+      hz = averagePitch(trimmed.data, audioBuf.sampleRate);
+
+      // build a trimmed playable blob via offline render
+      finalBlob = await encodeTrimmedWav(trimmed.data, audioBuf.sampleRate);
+    }catch(e){
+      console.error(e);
+    }
+
+    $('micBtn').classList.remove('processing');
+
+    if(hz === null){
+      $('micHint').textContent = 'うまく声を検出できなかった…もう一度！';
+      return;
+    }
+
+    const roundedHz = Math.round(hz);
+    finishTurn(finalBlob, roundedHz);
+  }
+
+  // encode a Float32Array PCM segment into a WAV blob so it can be played/trimmed reliably
+  function encodeTrimmedWav(float32Data, sampleRate){
+    const numSamples = float32Data.length;
+    const buffer = new ArrayBuffer(44 + numSamples*2);
+    const view = new DataView(buffer);
+    function writeStr(offset, str){ for(let i=0;i<str.length;i++) view.setUint8(offset+i, str.charCodeAt(i)); }
+    writeStr(0,'RIFF');
+    view.setUint32(4, 36+numSamples*2, true);
+    writeStr(8,'WAVE');
+    writeStr(12,'fmt ');
+    view.setUint32(16,16,true);
+    view.setUint16(20,1,true);
+    view.setUint16(22,1,true);
+    view.setUint32(24,sampleRate,true);
+    view.setUint32(28,sampleRate*2,true);
+    view.setUint16(32,2,true);
+    view.setUint16(34,16,true);
+    writeStr(36,'data');
+    view.setUint32(40,numSamples*2,true);
+    let offset=44;
+    for(let i=0;i<numSamples;i++){
+      let s = Math.max(-1, Math.min(1, float32Data[i]));
+      view.setInt16(offset, s<0 ? s*0x8000 : s*0x7FFF, true);
+      offset+=2;
+    }
+    return new Blob([view], {type:'audio/wav'});
+  }
+
+  // ---------- GAME FLOW ----------
+  function getPrevForCurrent(){
+    if(state.mode === 'vs'){
+      return state.vs.lastAns[state.turnOrder[state.turnIdx]] || null;
+    }
+    return state.answers.length > 0 ? state.answers[state.answers.length-1] : null;
+  }
+
+  function renderVsBoard(){
+    const el = $('vsBoard');
+    el.innerHTML = '';
+    const cur = state.turnOrder[state.turnIdx];
+    state.turnOrder.forEach(idx=>{
+      const chip = document.createElement('div');
+      const out = !state.vs.alive[idx];
+      chip.className = 'vs-chip' + (out ? ' out' : '') + (idx===cur && !out ? ' current' : '');
+      const nm = document.createElement('span');
+      nm.textContent = state.gamePlayerNames[idx];
+      const cnt = document.createElement('span');
+      cnt.className = 'cnt';
+      cnt.textContent = out ? '✕' : `${state.vs.rounds[idx]}回`;
+      chip.appendChild(nm);
+      chip.appendChild(cnt);
+      el.appendChild(chip);
+    });
+  }
+
+  function setupTurn(){
+    const isVs = state.mode === 'vs';
+    $('diffPill').textContent = state.mode === 'solo' ? 'ひとりで' : (isVs ? '⚔️ 対戦' : 'みんなで');
+    $('countPill').textContent = isVs ? `${state.vs.roundNo} 巡目` : `${state.clearCount} 回目`;
+    $('odaiText').textContent = state.topic;
+    $('vsBoard').style.display = isVs ? 'flex' : 'none';
+    if(isVs) renderVsBoard();
+
+    const playerIdx = state.turnOrder[state.turnIdx];
+    $('currentPlayerName').textContent = state.gamePlayerNames[playerIdx];
+    $('micHint').textContent = 'ボタンを押して録音開始';
+    $('liveMeter').style.height = '4%';
+
+    const prev = getPrevForCurrent();
+    if(!prev){
+      $('prevBlock').style.display = 'none';
+    } else {
+      $('prevBlock').style.display = 'flex';
+      $('prevLabel').textContent = isVs ? '前回の自分の声' : `${prev.name} の声`;
+      $('prevPitchVal').textContent = `${prev.hz} Hz`;
+      // autoplay previous answer
+      playAudioExclusive(prev.url, $('prevPlayBtn'));
+    }
+  }
+
+  let currentPlayingAudio = null;
+  let playbackToken = 0; // bumped to cancel a play-all chain
+  function stopPlayback(){
+    playbackToken++;
+    if(currentPlayingAudio){
+      currentPlayingAudio.pause();
+      currentPlayingAudio.currentTime = 0;
+      currentPlayingAudio = null;
+    }
+    $('playAllBtn').textContent = '▶ 全部きく';
+  }
+  function playAudioExclusive(url, btnEl){
+    stopPlayback(); // pressing again restarts from the beginning
+    const audio = new Audio(url);
+    currentPlayingAudio = audio;
+    audio.play().catch(()=>{});
+  }
+
+  $('prevPlayBtn').addEventListener('click', ()=>{
+    const prev = getPrevForCurrent();
+    if(!prev) return;
+    // re-press cancels current and restarts from beginning
+    playAudioExclusive(prev.url, $('prevPlayBtn'));
+  });
+
+  // ---------- RANK JUDGMENT (rhythm-game style) ----------
+  // Smaller margin over the previous voice = harder = higher rank.
+  function getRank(marginHz){
+    if(marginHz <= 1) return {label:'MIRACLE!!!!', css:'rank-miracle'};
+    if(marginHz <= 5) return {label:'EXCELLENT!!!', css:'rank-excellent'};
+    if(marginHz <= 10) return {label:'GREAT!!!', css:'rank-great'};
+    if(marginHz <= 20) return {label:'COOL!!', css:'rank-cool'};
+    if(marginHz <= 40) return {label:'NICE!', css:'rank-nice'};
+    return {label:'GOOD!', css:'rank-good'};
+  }
+
+  // ---------- SUSPENSE REVEAL ("結果は…？") ----------
+  // ---------- SOUND EFFECTS (synthesized via Web Audio API — no audio files needed) ----------
+  function playTone(freq, startOffset, duration, type, peakGain){
+    if(!audioCtx) return;
+    const t0 = audioCtx.currentTime + startOffset;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(peakGain, t0 + 0.015);          // fast attack, avoids click
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);     // smooth decay
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }
+
+  function playSuccessSE(isMiracle){
+    if(isMiracle){
+      // little celebratory arpeggio for the top rank
+      playTone(660, 0,    0.12, 'sine', 0.25);
+      playTone(880, 0.09, 0.12, 'sine', 0.25);
+      playTone(1100,0.18, 0.12, 'sine', 0.25);
+      playTone(1320,0.27, 0.28, 'sine', 0.3);
+    } else {
+      // simple bright two-note chime
+      playTone(880, 0,    0.12, 'sine', 0.22);
+      playTone(1175,0.09, 0.2,  'sine', 0.24);
+    }
+  }
+
+  function playFailSE(){
+    // low descending buzz
+    playTone(220, 0,    0.16, 'sawtooth', 0.18);
+    playTone(165, 0.13, 0.28, 'sawtooth', 0.18);
+  }
+
+  let suspenseReady = false;
+  let pendingReveal = null;
+
+  function goToSuspense(revealFn){
+    pendingReveal = revealFn;
+    suspenseReady = false;
+    $('suspenseHint').classList.remove('show');
+    showScreen('screen-suspense');
+    setTimeout(()=>{
+      suspenseReady = true;
+      $('suspenseHint').classList.add('show');
+    }, 500);
+  }
+
+  $('suspenseWrap').addEventListener('click', ()=>{
+    if(!suspenseReady || !pendingReveal) return;
+    const fn = pendingReveal;
+    pendingReveal = null;
+    fn();
+  });
+
+  function finishTurn(blob, hz){
+    const url = URL.createObjectURL(blob);
+    const playerIdx = state.turnOrder[state.turnIdx];
+    const name = state.gamePlayerNames[playerIdx];
+
+    const isVs = state.mode === 'vs';
+    const prevAnswer = getPrevForCurrent();
+
+    let safe = true;
+    let margin = null;
+    if(prevAnswer){
+      margin = hz - prevAnswer.hz;
+      safe = hz > prevAnswer.hz; // strict: a tie also counts as a fail
+    }
+
+    const entry = {name, blob, url, hz, round: state.clearCount + (safe ? 1 : 0), rank: (safe && prevAnswer) ? getRank(margin) : null};
+    state.answers.push(entry);
+
+    goToSuspense(()=>{
+      // judge screen
+      $('judgePrevCap').textContent = isVs ? '前回の自分' : 'まえの人';
+      $('judgePrevHz').textContent = prevAnswer ? `${prevAnswer.hz} Hz` : '- (最初)';
+      $('judgeCurName').textContent = name;
+      $('judgeCurHz').textContent = `${hz} Hz`;
+      const badge = $('resultBadge');
+      const rankBadge = $('rankBadge');
+      if(safe){
+        if(prevAnswer){
+          // rank is the star of the show — hide the plain SAFE badge
+          badge.style.display = 'none';
+          const rank = getRank(margin);
+          rankBadge.textContent = rank.label;
+          rankBadge.className = 'rank-badge ' + rank.css;
+          rankBadge.style.display = 'block';
+          playSuccessSE(rank.css === 'rank-miracle');
+        } else {
+          // very first recording of the game — nothing to compare against yet
+          badge.textContent = 'OK! ✨';
+          badge.className = 'result-badge result-safe';
+          badge.style.display = 'block';
+          rankBadge.style.display = 'none';
+          playSuccessSE(false);
+        }
+      } else {
+        badge.textContent = 'アウト… 💥';
+        badge.className = 'result-badge result-fail';
+        badge.style.display = 'block';
+        rankBadge.style.display = 'none';
+        playFailSE();
+      }
+      showScreen('screen-judge');
+
+      let nextHandled = false;
+      $('nextTurnBtn').onclick = ()=>{
+        if(nextHandled) return;
+        nextHandled = true;
+        if(isVs){
+          const v = state.vs;
+          if(safe){
+            v.rounds[playerIdx]++;
+            v.lastAns[playerIdx] = entry;
+          } else {
+            v.alive[playerIdx] = false;
+            v.elim.push(playerIdx);
+            if(v.alive.filter(Boolean).length <= 1){
+              endGame(true);
+              return;
+            }
+          }
+          // advance to the next player who is still in the game
+          const n = state.turnOrder.length;
+          let guard = 0;
+          do {
+            state.turnIdx++;
+            if(state.turnIdx >= n){ state.turnIdx = 0; v.roundNo++; }
+            guard++;
+          } while(!v.alive[state.turnOrder[state.turnIdx]] && guard <= n);
+          showScreen('screen-game');
+          setupTurn();
+          return;
+        }
+        if(!safe){
+          endGame(false);
+          return;
+        }
+        // successful turn: game is endless — it just keeps going until someone fails
+        state.clearCount++;
+        // advance to next player in the rotation
+        state.turnIdx++;
+        if(state.turnIdx >= state.turnOrder.length){
+          state.turnIdx = 0;
+        }
+        showScreen('screen-game');
+        setupTurn();
+      };
+    });
+  }
+
+  // bigger final-result stings, built from the same tone synth
+  function playClearFanfare(){
+    playTone(660, 0,    0.14, 'sine', 0.22);
+    playTone(660, 0.16, 0.1,  'sine', 0.22);
+    playTone(880, 0.3,  0.5,  'sine', 0.26);
+    playTone(1320,0.3,  0.5,  'sine', 0.16);
+  }
+  function playGameOverJingle(){
+    playTone(180, 0,    0.22, 'square', 0.16);
+    playTone(180, 0.26, 0.22, 'square', 0.16);
+    playTone(120, 0.52, 0.5,  'square', 0.16);
+  }
+
+  function endGameVs(){
+    const v = state.vs;
+    const winners = state.turnOrder.filter(i=>v.alive[i]);
+    const eliminatedLast = v.elim.slice().reverse(); // lasted longest first
+    const standing = winners.concat(eliminatedLast);
+    const winnerIdx = standing[0];
+
+    const titleEl = $('finalTitle');
+    const badgeEl = $('finalBadge');
+    titleEl.textContent = 'WINNER 👑';
+    titleEl.className = 'final-title is-clear';
+    badgeEl.textContent = `${state.gamePlayerNames[winnerIdx]} の勝ち！`;
+    badgeEl.className = 'final-badge is-clear';
+    $('finalComment').textContent = getMilestoneComment(v.rounds[winnerIdx]) || '';
+    $('finalSub').textContent = `おだい「${state.topic}」`;
+    $('bestBanner').style.display = 'none';
+    playClearFanfare();
+
+    const ul = $('vsStandings');
+    ul.innerHTML = '';
+    standing.forEach((idx, pos)=>{
+      const li = document.createElement('li');
+      if(pos === 0) li.className = 'winner';
+      const c = getMilestoneComment(v.rounds[idx]);
+      const posEl = document.createElement('span');
+      posEl.className = 'pos';
+      posEl.textContent = pos === 0 ? '👑' : `${pos+1}位`;
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = state.gamePlayerNames[idx];
+      if(c){
+        const sub = document.createElement('span');
+        sub.className = 'sub';
+        sub.textContent = c;
+        who.appendChild(sub);
+      }
+      const score = document.createElement('span');
+      score.className = 'score';
+      score.textContent = `${v.rounds[idx]}回`;
+      li.appendChild(posEl);
+      li.appendChild(who);
+      li.appendChild(score);
+      ul.appendChild(li);
+    });
+    $('vsStandingsCard').style.display = 'block';
+  }
+
+  function endGame(cleared){
+    stopPlayback();
+    releaseMic(); // no more recording this game: mic indicator off
+    const prefix = modePrefix();
+    const titleEl = $('finalTitle');
+    const badgeEl = $('finalBadge');
+    const isVs = state.mode === 'vs';
+    $('vsStandingsCard').style.display = 'none';
+
+    if(isVs){
+      endGameVs();
+    } else {
+      const isNewBest = saveResult(prefix, state.clearCount);
+      titleEl.textContent = isNewBest ? 'NEW RECORD!! 🎉' : 'GAME OVER 💥';
+      titleEl.className = 'final-title ' + (isNewBest ? 'is-clear' : 'is-fail');
+      badgeEl.textContent = `${state.clearCount}回 つづいた！`;
+      badgeEl.className = 'final-badge ' + (isNewBest ? 'is-clear' : 'is-fail');
+
+      const comment = getMilestoneComment(state.clearCount);
+      $('finalComment').textContent = comment || '';
+
+      $('finalSub').textContent = `おだい「${state.topic}」`;
+      if(isNewBest) playClearFanfare(); else playGameOverJingle();
+      $('bestBanner').style.display = isNewBest ? 'block' : 'none';
+    }
+
+    const list = $('playlist');
+    list.innerHTML = '';
+    state.answers.forEach((a, i)=>{
+      const li = document.createElement('li');
+      const nEl = document.createElement('span'); nEl.className='n'; nEl.textContent = i+1;
+      const whoEl = document.createElement('span'); whoEl.className='who'; whoEl.textContent = a.name;
+      const hzEl = document.createElement('span'); hzEl.className='hz'; hzEl.textContent = `${a.hz} Hz`;
+      li.appendChild(nEl); li.appendChild(whoEl); li.appendChild(hzEl);
+      if(a.rank){
+        const rankEl = document.createElement('span');
+        rankEl.className='hz'; rankEl.style.color='var(--purple)'; rankEl.textContent = a.rank.label;
+        li.appendChild(rankEl);
+      }
+      const playEl = document.createElement('button');
+      playEl.className='play-btn'; playEl.style.cssText='width:38px;height:38px;font-size:1rem;';
+      playEl.textContent='▶'; playEl.setAttribute('aria-label', `${a.name}の声を再生`);
+      li.appendChild(playEl);
+      li.querySelector('button').addEventListener('click', ()=>{
+        document.querySelectorAll('#playlist li').forEach(el=>el.classList.remove('current'));
+        li.classList.add('current');
+        playAudioExclusive(a.url);
+      });
+      list.appendChild(li);
+    });
+
+    showScreen('screen-final');
+  }
+
+  $('playAllBtn').addEventListener('click', ()=>{
+    if(currentPlayingAudio){ stopPlayback(); return; } // tap again to stop
+    let i = 0;
+    const token = ++playbackToken;
+    $('playAllBtn').textContent = '■ とめる';
+    function playNext(){
+      if(token !== playbackToken) return; // cancelled by another playback/stop
+      if(i >= state.answers.length){ stopPlayback(); return; }
+      const a = state.answers[i];
+      const items = document.querySelectorAll('#playlist li');
+      items.forEach(el=>el.classList.remove('current'));
+      if(items[i]) items[i].classList.add('current');
+      const audio = new Audio(a.url);
+      currentPlayingAudio = audio;
+      audio.onended = ()=>{ i++; playNext(); };
+      audio.play().catch(()=>{ i++; playNext(); });
+    }
+    playNext();
+  });
+
+  function backToSetup(){
+    stopPlayback();
+    releaseMic();
+    state.answers.forEach(a=> URL.revokeObjectURL(a.url));
+    state.answers = [];
+    state.clearCount = 0;
+    state.turnIdx = 0;
+    state.vs = null;
+    state.odaiPreview = pickRandomOdai(state.mode, state.topic);
+    renderOdaiPreview();
+    if(state.mode !== 'vs') renderStats();
+    $('startGameBtn').disabled = false;
+    $('micStatus').style.display = 'none';
+    showScreen('screen-setup');
+  }
+  $('playAgainBtn').addEventListener('click', backToSetup);
+  $('quitBtn').addEventListener('click', ()=>{
+    if(recordingActive) return;
+    if(!confirm('ゲームをやめて設定に戻りますか？（記録は残りません）')) return;
+    backToSetup();
+  });
+
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  }
+
+})();
+</script>
+</body>
+</html>

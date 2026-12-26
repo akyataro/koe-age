@@ -395,6 +395,66 @@
     color:rgba(255,255,255,.85); font-weight:800; font-size:.85rem;
     text-decoration:underline; padding:8px 16px;
   }
+  /* mode cards */
+  .mode-cards{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mode-card{ text-align:center; padding:12px 6px 10px; border-radius:16px; }
+  .mode-card .mode-icon{ display:block; font-size:1.5rem; line-height:1.2; }
+  .mode-card .mode-name{ display:block; font-size:1rem; margin:2px 0 4px; }
+  .mode-card .mode-sub{ display:block; font-size:.68rem; font-weight:700; line-height:1.45; color:#6a5a8a; }
+  .mode-card.selected .mode-sub{ color:#5a4a00; }
+  /* sticky start */
+  #startGameBtn{
+    position:sticky; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:5;
+    border:3px solid var(--ink); box-shadow:0 6px 0 var(--ink);
+    padding:18px; font-size:1.25rem;
+  }
+  #startGameBtn:active{ box-shadow:0 2px 0 var(--ink); }
+  /* collapsible history */
+  .stats-details summary{
+    cursor:pointer; font-weight:800; font-size:.9rem; color:var(--purple);
+    padding:8px 2px; list-style:none;
+  }
+  .stats-details summary::-webkit-details-marker{ display:none; }
+  .stats-details summary::after{ content:' ▼'; font-size:.75rem; }
+  .stats-details[open] summary::after{ content:' ▲'; }
+  /* target + mic ring */
+  .prev-info .val{ font-size:2rem; }
+  .player-name{
+    align-self:center; border:3px solid var(--ink); border-radius:999px;
+    padding:4px 22px; box-shadow:3px 3px 0 var(--ink);
+  }
+  .mic-ring{
+    width:152px; height:152px; border-radius:50%;
+    display:grid; place-items:center;
+    background:conic-gradient(var(--mint) calc(var(--level,0)*1turn), rgba(255,255,255,.28) 0);
+    transition:background .06s linear;
+  }
+  /* judge margin + bars + confetti */
+  .margin-badge{
+    text-align:center; font-weight:900; font-size:1.6rem; margin:10px 0 4px;
+  }
+  .margin-badge.is-safe{ color:#0f9d67; }
+  .margin-badge.is-fail{ color:var(--red); }
+  .judge-bars{ display:flex; flex-direction:column; gap:6px; margin:8px 0 14px; }
+  .jbar-row{ display:flex; align-items:center; gap:8px; font-size:.75rem; font-weight:800; color:#6a5a8a; }
+  .jbar-row .jbar-name{ width:3.2em; text-align:right; flex-shrink:0; }
+  .jbar-track{ flex:1; height:16px; border:2px solid var(--ink); border-radius:999px; background:#fff; overflow:hidden; }
+  .jbar-fill{ height:100%; width:0; border-radius:999px; transition:width .6s cubic-bezier(.2,1.2,.4,1); }
+  .jbar-fill.prev{ background:#cbb8ff; }
+  .jbar-fill.cur{ background:linear-gradient(90deg,var(--pink),#ff6ba9); }
+  .jbar-fill.cur.is-fail{ background:var(--red); }
+  .screen{ position:relative; }
+  .confetti-piece{
+    position:absolute; top:-14px; width:10px; height:16px; border-radius:2px;
+    pointer-events:none; z-index:6; animation:confetti-fall 1.8s ease-in forwards;
+  }
+  @keyframes confetti-fall{
+    to{ transform:translateY(105vh) rotate(720deg); opacity:.85; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .confetti-piece{ display:none; }
+  }
+  .pitch-graph svg{ width:100%; height:auto; display:block; }
   .footer-note{ text-align:center; color:rgba(255,255,255,.75); font-size:.7rem; margin-top:auto; padding-top:14px; }
   .row-2{ display:flex; gap:10px; }
   .row-2 > *{ flex:1; }
@@ -411,12 +471,20 @@
 
     <div class="card">
       <label class="field-label">🎮 モード</label>
-      <div class="chip-row" id="modeChips">
-        <button type="button" class="chip selected" data-mode="multi" aria-pressed="true">みんなで</button>
-        <button type="button" class="chip" data-mode="solo" aria-pressed="false">ひとりで</button>
-        <button type="button" class="chip" data-mode="vs" aria-pressed="false">⚔️ 対戦</button>
+      <div class="mode-cards" id="modeChips">
+        <button type="button" class="chip mode-card selected" data-mode="multi" aria-pressed="true">
+          <span class="mode-icon">👥</span><span class="mode-name">みんなで</span>
+          <span class="mode-sub">前の人より高い声を順番に。超えられない人が出たら終了</span>
+        </button>
+        <button type="button" class="chip mode-card" data-mode="solo" aria-pressed="false">
+          <span class="mode-icon">🎤</span><span class="mode-name">ひとりで</span>
+          <span class="mode-sub">同じ言葉を毎回高く。自己ベストに挑戦</span>
+        </button>
+        <button type="button" class="chip mode-card" data-mode="vs" aria-pressed="false">
+          <span class="mode-icon">⚔️</span><span class="mode-name">対戦</span>
+          <span class="mode-sub">自分の前回を超える。失敗で脱落、最後の1人が優勝</span>
+        </button>
       </div>
-      <div class="mode-desc" id="modeDesc"></div>
     </div>
 
     <div class="card" id="playerCard">
@@ -436,8 +504,10 @@
     <div class="card" id="statsCard">
       <label class="field-label" id="bestLabel">🏆 みんなのベスト</label>
       <div class="solo-best" id="soloBestDisplay">0 回</div>
-      <label class="field-label">📜 これまでの記録（最新30件）</label>
-      <ul class="solo-history" id="soloHistoryList"></ul>
+      <details class="stats-details">
+        <summary>📜 これまでの記録（最新30件）</summary>
+        <ul class="solo-history" id="soloHistoryList"></ul>
+      </details>
     </div>
 
     <div class="card">
@@ -484,13 +554,10 @@
       </div>
     </div>
 
-    <div class="meter-wrap">
-      <div class="meter-track"><div class="meter-fill" id="liveMeter"></div></div>
-      <div class="meter-label">LIVE</div>
-    </div>
-
     <div class="record-zone">
-      <button class="mic-btn" id="micBtn" aria-label="録音する">🎤</button>
+      <div class="mic-ring" id="micRing">
+        <button class="mic-btn" id="micBtn" aria-label="録音する">🎤</button>
+      </div>
       <div class="mic-hint" id="micHint" aria-live="polite">ボタンを押して録音開始</div>
     </div>
     <button type="button" class="quit-btn" id="quitBtn">設定に戻る（記録は残りません）</button>
@@ -519,6 +586,11 @@
           <div class="num" id="judgeCurHz">-</div>
         </div>
       </div>
+      <div class="margin-badge" id="marginBadge"></div>
+      <div class="judge-bars">
+        <div class="jbar-row"><span class="jbar-name">まえ</span><div class="jbar-track"><div class="jbar-fill prev" id="judgePrevBar"></div></div></div>
+        <div class="jbar-row"><span class="jbar-name">きみ</span><div class="jbar-track"><div class="jbar-fill cur" id="judgeCurBar"></div></div></div>
+      </div>
       <div class="result-badge" id="resultBadge">SAFE!</div>
       <div class="rank-badge" id="rankBadge" style="display:none;"></div>
     </div>
@@ -536,12 +608,17 @@
       <label class="field-label">🏅 最終順位</label>
       <ul class="vs-standings" id="vsStandings"></ul>
     </div>
+    <div class="card pitch-graph" id="pitchGraphCard">
+      <label class="field-label">📈 声の高さの推移</label>
+      <div id="pitchGraph"></div>
+    </div>
     <div class="card">
       <label class="field-label">🎧 みんなの回答プレイリスト</label>
       <ul class="playlist" id="playlist"></ul>
       <button class="btn btn-mint" id="playAllBtn" style="margin-top:12px;">▶ 全部きく</button>
     </div>
-    <button class="btn btn-sub" id="playAgainBtn">🔁 もういちど</button>
+    <button class="btn btn-main" id="rematchBtn">🔁 同じお題でもう一度</button>
+    <button class="btn btn-sub" id="playAgainBtn">⚙️ 設定に戻る</button>
   </section>
 
 </div>
@@ -797,19 +874,11 @@
     renderPlayerList();
   });
 
-  const MODE_DESCRIPTIONS = {
-    multi: 'みんなで順番に、前の人より高い声を出していくモード。前の人を超えられない人が出たら終了。何回つづけられるかに挑戦！',
-    solo: 'ひとりで、同じ言葉を毎回高くしながら言い続けるモード。前回より高く言えなくなったら終了。自己ベストを目指そう！',
-    vs: '全員が「自分の前回の声」より高く出していく対戦モード。超えられなかった人は脱落し、最後まで残った人が優勝！'
-  };
-  $('modeDesc').textContent = MODE_DESCRIPTIONS[state.mode];
-
   document.querySelectorAll('#modeChips .chip').forEach(chip=>{
     chip.addEventListener('click', ()=>{
       document.querySelectorAll('#modeChips .chip').forEach(c=>{ c.classList.remove('selected'); c.setAttribute('aria-pressed','false'); });
       chip.classList.add('selected'); chip.setAttribute('aria-pressed','true');
       state.mode = chip.dataset.mode;
-      $('modeDesc').textContent = MODE_DESCRIPTIONS[state.mode];
       const isSolo = state.mode === 'solo';
       const isVs = state.mode === 'vs';
       $('playerCard').style.display = isSolo ? 'none' : 'block';
@@ -870,15 +939,22 @@
     el.innerHTML = `<div style="font-weight:800; font-size:.9rem; ${isError?'color:var(--red);':''}">${msg}</div>`;
   }
 
-  $('startGameBtn').addEventListener('click', async ()=>{
-    const btn = $('startGameBtn');
+  $('startGameBtn').addEventListener('click', ()=>{
     if(state.odaiMode === 'custom' && !$('odaiCustomInput').value.trim()){
       setMicStatus('⚠️ お題が空っぽです。入力するか「用意されたお題」に切り替えてね。', true);
       $('odaiCustomInput').focus();
       return;
     }
+    startGame(null, null);
+  });
+
+  // topicOverride/rosterOverride are set for an instant rematch with the
+  // same topic and players, straight from the final screen
+  async function startGame(topicOverride, rosterOverride){
+    const btn = $('startGameBtn');
     if(typeof MediaRecorder === 'undefined'){
       setMicStatus('⚠️ このブラウザは録音（MediaRecorder）に対応していません。新しいブラウザで開いてね。', true);
+      showScreen('screen-setup');
       return;
     }
     btn.disabled = true;
@@ -886,13 +962,14 @@
 
     try{
       // build the roster actually used for this game
-      state.gamePlayerNames = state.mode === 'solo' ? ['きみ'] : state.playerNames.slice();
+      state.gamePlayerNames = rosterOverride ? rosterOverride.slice()
+        : (state.mode === 'solo' ? ['きみ'] : state.playerNames.slice());
       const orderSetting = state.mode === 'solo' ? 'sequential' : state.order;
 
       // build topic
-      state.topic = state.odaiMode === 'custom'
+      state.topic = topicOverride || (state.odaiMode === 'custom'
         ? $('odaiCustomInput').value.trim()
-        : state.odaiPreview;
+        : state.odaiPreview);
 
       // build turn order
       let idxArr = state.gamePlayerNames.map((_,i)=>i);
@@ -905,6 +982,7 @@
       state.turnOrder = idxArr;
       state.clearCount = 0;
       state.turnIdx = 0;
+      state.answers.forEach(a=> URL.revokeObjectURL(a.url));
       state.answers = [];
       state.vs = state.mode === 'vs' ? {
         alive: state.gamePlayerNames.map(()=>true),
@@ -938,8 +1016,9 @@
       }
       setMicStatus(msg, true);
       btn.disabled = false;
+      showScreen('screen-setup');
     }
-  });
+  }
 
   // ---------- AUDIO / MIC ----------
   let mediaStream = null;
@@ -1031,9 +1110,8 @@
     for(let i=0;i<liveDataArray.length;i++){ sumSq += liveDataArray[i]*liveDataArray[i]; }
     const rms = Math.sqrt(sumSq/liveDataArray.length);
 
-    // update live meter (0..1 mapped roughly)
-    const pct = Math.min(100, Math.max(4, rms*400));
-    $('liveMeter').style.height = pct + '%';
+    // live volume ring around the mic button
+    $('micRing').style.setProperty('--level', Math.min(1, rms*3.2));
 
     if(rms > peakRms) peakRms = rms;
     const now = Date.now();
@@ -1059,7 +1137,7 @@
     recordingActive = false;
     if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer=null; }
     if(animFrameId){ cancelAnimationFrame(animFrameId); animFrameId=null; }
-    $('liveMeter').style.height = '4%';
+    $('micRing').style.setProperty('--level', 0);
     $('micBtn').classList.remove('recording');
     $('micBtn').classList.add('processing');
     $('micHint').textContent = '解析中…';
@@ -1356,17 +1434,24 @@
     if(isVs) renderVsBoard();
 
     const playerIdx = state.turnOrder[state.turnIdx];
+    const PLAYER_COLORS = ['#FFD23F','#2BFFC6','#FF9EC6','#9ED0FF','#C3F584','#FFB27D','#D3B8FF','#8FF2E4','#FFD6A5','#B8E0FF'];
     $('currentPlayerName').textContent = state.gamePlayerNames[playerIdx];
+    $('currentPlayerName').style.background = PLAYER_COLORS[playerIdx % PLAYER_COLORS.length];
+    $('currentPlayerName').style.color = 'var(--ink)';
+    $('currentPlayerName').style.textShadow = 'none';
     $('micHint').textContent = 'ボタンを押して録音開始';
-    $('liveMeter').style.height = '4%';
+    $('micRing').style.setProperty('--level', 0);
 
     const prev = getPrevForCurrent();
+    $('prevBlock').style.display = 'flex';
     if(!prev){
-      $('prevBlock').style.display = 'none';
+      $('prevLabel').textContent = '最初の声';
+      $('prevPitchVal').textContent = '自由にどうぞ！';
+      $('prevPlayBtn').style.visibility = 'hidden';
     } else {
-      $('prevBlock').style.display = 'flex';
-      $('prevLabel').textContent = isVs ? '前回の自分の声' : `${prev.name} の声`;
-      $('prevPitchVal').textContent = `${prev.hz} Hz`;
+      $('prevLabel').textContent = isVs ? '前回の自分の声を超える' : `${prev.name} の声を超える`;
+      $('prevPitchVal').textContent = `${prev.hz} Hz ↑`;
+      $('prevPlayBtn').style.visibility = 'visible';
       // autoplay previous answer
       playAudioExclusive(prev.url, $('prevPlayBtn'));
     }
@@ -1467,6 +1552,21 @@
     fn();
   });
 
+  function spawnConfetti(count){
+    const screen = $('screen-judge');
+    const colors = ['#FF3D8A','#FFD23F','#2BFFC6','#7B2FF7','#FF9EC6','#9ED0FF'];
+    for(let i=0;i<count;i++){
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = (Math.random()*100)+'%';
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDelay = (Math.random()*0.35)+'s';
+      piece.style.transform = `rotate(${Math.random()*360}deg)`;
+      screen.appendChild(piece);
+      setTimeout(()=>piece.remove(), 2400);
+    }
+  }
+
   function finishTurn(blob, hz){
     const url = URL.createObjectURL(blob);
     const playerIdx = state.turnOrder[state.turnIdx];
@@ -1482,7 +1582,7 @@
       safe = hz > prevAnswer.hz; // strict: a tie also counts as a fail
     }
 
-    const entry = {name, blob, url, hz, round: state.clearCount + (safe ? 1 : 0), rank: (safe && prevAnswer) ? getRank(margin) : null};
+    const entry = {name, blob, url, hz, safe, round: state.clearCount + (safe ? 1 : 0), rank: (safe && prevAnswer) ? getRank(margin) : null};
     state.answers.push(entry);
 
     goToSuspense(()=>{
@@ -1491,6 +1591,20 @@
       $('judgePrevHz').textContent = prevAnswer ? `${prevAnswer.hz} Hz` : '- (最初)';
       $('judgeCurName').textContent = name;
       $('judgeCurHz').textContent = `${hz} Hz`;
+      const marginEl = $('marginBadge');
+      if(prevAnswer){
+        marginEl.textContent = margin > 0 ? `+${margin} Hz` : `${margin} Hz`;
+        marginEl.className = 'margin-badge ' + (safe ? 'is-safe' : 'is-fail');
+      } else {
+        marginEl.textContent = '最初の声！';
+        marginEl.className = 'margin-badge is-safe';
+      }
+      const maxHz = Math.max(prevAnswer ? prevAnswer.hz : 0, hz);
+      $('judgePrevBar').style.width = prevAnswer ? (prevAnswer.hz/maxHz*100)+'%' : '0%';
+      const curBar = $('judgeCurBar');
+      curBar.className = 'jbar-fill cur' + (safe ? '' : ' is-fail');
+      curBar.style.width = '0%';
+      requestAnimationFrame(()=>{ curBar.style.width = (hz/maxHz*100)+'%'; });
       const badge = $('resultBadge');
       const rankBadge = $('rankBadge');
       if(safe){
@@ -1502,6 +1616,9 @@
           rankBadge.className = 'rank-badge ' + rank.css;
           rankBadge.style.display = 'block';
           playSuccessSE(rank.css === 'rank-miracle');
+          if(rank.css === 'rank-miracle' || rank.css === 'rank-excellent' || rank.css === 'rank-great'){
+            spawnConfetti(rank.css === 'rank-miracle' ? 70 : 40);
+          }
         } else {
           // very first recording of the game — nothing to compare against yet
           badge.textContent = 'OK! ✨';
@@ -1651,6 +1768,7 @@
       $('bestBanner').style.display = isNewBest ? 'block' : 'none';
     }
 
+    renderPitchGraph();
     const list = $('playlist');
     list.innerHTML = '';
     state.answers.forEach((a, i)=>{
@@ -1677,6 +1795,29 @@
     });
 
     showScreen('screen-final');
+  }
+
+  function renderPitchGraph(){
+    const el = $('pitchGraph');
+    const answers = state.answers;
+    if(answers.length === 0){ el.innerHTML = ''; return; }
+    const W = 640, H = 240, PAD_X = 44, PAD_TOP = 34, PAD_BOT = 30;
+    const hzs = answers.map(a=>a.hz);
+    let min = Math.min(...hzs), max = Math.max(...hzs);
+    if(max - min < 40){ const mid = (max+min)/2; min = mid-20; max = mid+20; }
+    const x = i => answers.length === 1 ? W/2 : PAD_X + i*(W-PAD_X*2)/(answers.length-1);
+    const y = hz => PAD_TOP + (1 - (hz-min)/(max-min))*(H-PAD_TOP-PAD_BOT);
+    const points = answers.map((a,i)=>`${x(i).toFixed(1)},${y(a.hz).toFixed(1)}`).join(' ');
+    const dots = answers.map((a,i)=>{
+      const fill = a.safe ? '#FF3D8A' : '#FF4757';
+      const labelY = Math.max(16, y(a.hz)-14);
+      return `<circle cx="${x(i).toFixed(1)}" cy="${y(a.hz).toFixed(1)}" r="8" fill="${fill}" stroke="#1A1033" stroke-width="3"/>`
+        + `<text x="${x(i).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="21" font-weight="900" fill="#1A1033">${a.hz}</text>`
+        + `<text x="${x(i).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="18" font-weight="800" fill="#8a819c">${i+1}</text>`;
+    }).join('');
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="声の高さの推移グラフ">`
+      + (answers.length > 1 ? `<polyline points="${points}" fill="none" stroke="#7B2FF7" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>` : '')
+      + dots + '</svg>';
   }
 
   $('playAllBtn').addEventListener('click', ()=>{
@@ -1715,6 +1856,10 @@
     showScreen('screen-setup');
   }
   $('playAgainBtn').addEventListener('click', backToSetup);
+  $('rematchBtn').addEventListener('click', ()=>{
+    stopPlayback();
+    startGame(state.topic, state.gamePlayerNames);
+  });
   $('quitBtn').addEventListener('click', ()=>{
     if(recordingActive) return;
     if(!confirm('ゲームをやめて設定に戻りますか？（記録は残りません）')) return;

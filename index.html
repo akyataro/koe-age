@@ -948,15 +948,24 @@
     startGame(null, null);
   });
 
+  // sessionGen is bumped whenever the player leaves to setup or a new game
+  // starts, so async work from a previous game (mic permission wait, pitch
+  // analysis) can tell it has been abandoned and must not resurrect screens
+  let sessionGen = 0;
+  let startInFlight = false;
+
   // topicOverride/rosterOverride are set for an instant rematch with the
   // same topic and players, straight from the final screen
   async function startGame(topicOverride, rosterOverride){
+    if(startInFlight) return; // double-tap on rematch must not start twice
     const btn = $('startGameBtn');
     if(typeof MediaRecorder === 'undefined'){
       setMicStatus('⚠️ このブラウザは録音（MediaRecorder）に対応していません。新しいブラウザで開いてね。', true);
       showScreen('screen-setup');
       return;
     }
+    startInFlight = true;
+    const gen = ++sessionGen;
     btn.disabled = true;
     setMicStatus('🎤 マイクを準備中…（許可ダイアログが出たら「許可」を選んでね）', false);
 
@@ -999,12 +1008,18 @@
       }
 
       await ensureMic();
+      if(gen !== sessionGen){
+        // player chose "back to setup" while the mic was starting: stay there
+        releaseMic();
+        return;
+      }
       requestWakeLock();
       setMicStatus('✅ マイクOK！スタートします', false);
       btn.disabled = false;
       showScreen('screen-game');
       setupTurn();
     }catch(err){
+      if(gen !== sessionGen) return; // abandoned start: setup screen already shown
       console.error(err);
       let msg = '⚠️ マイクを使えませんでした。';
       if(err && err.name === 'NotAllowedError'){
@@ -1017,6 +1032,9 @@
       setMicStatus(msg, true);
       btn.disabled = false;
       showScreen('screen-setup');
+    }finally{
+      startInFlight = false;
+      btn.disabled = false;
     }
   }
 
@@ -1024,16 +1042,31 @@
   let mediaStream = null;
   let audioCtx = null;
 
+  function micStreamLive(){
+    return !!mediaStream && mediaStream.getTracks().some(t=>t.readyState === 'live');
+  }
+  let micPromise = null;
   async function ensureMic(){
     if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if(audioCtx.state === 'suspended') await audioCtx.resume();
+    // a stream whose tracks ended (headset unplugged, phone call, OS revoke)
+    // looks present but records nothing and makes MediaRecorder throw
+    if(mediaStream && !micStreamLive()) releaseMic();
     if(mediaStream) return mediaStream;
+    if(micPromise) return micPromise; // concurrent callers share one request
     // echo cancellation / noise suppression / auto gain are tuned for calls and
     // can squash or shift a sung/spoken pitch — ask for the raw voice instead
-    mediaStream = await navigator.mediaDevices.getUserMedia({audio:{
-      echoCancellation:false, noiseSuppression:false, autoGainControl:false
-    }});
-    return mediaStream;
+    micPromise = (async ()=>{
+      mediaStream = await navigator.mediaDevices.getUserMedia({audio:{
+        echoCancellation:false, noiseSuppression:false, autoGainControl:false
+      }});
+      return mediaStream;
+    })();
+    try{
+      return await micPromise;
+    }finally{
+      micPromise = null;
+    }
   }
   function releaseMic(){
     if(mediaStream){
@@ -1050,6 +1083,13 @@
   }
   document.addEventListener('visibilitychange', ()=>{
     if(document.visibilityState === 'visible' && wakeLock !== null) requestWakeLock();
+    if(document.visibilityState === 'hidden' && recordingActive){
+      // rAF stops while hidden, so silence/15s auto-stop would never fire and
+      // the mic would keep recording (call, app switch) until the player
+      // returns. Discard the take instead; the same turn can be re-recorded.
+      cancelRecording();
+      $('micHint').textContent = '録音が中断された…もう一度押してね';
+    }
   });
 
   // Recording state
@@ -1076,31 +1116,62 @@
     recordedChunks = [];
     hasSpokenYet = false;
     peakRms = 0;
-    recordingActive = true;
     recordStartTime = Date.now();
 
-    sourceNode = audioCtx.createMediaStreamSource(mediaStream);
-    analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 2048;
-    sourceNode.connect(analyser);
-    liveDataArray = new Float32Array(analyser.fftSize);
+    try{
+      sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      sourceNode.connect(analyser);
+      liveDataArray = new Float32Array(analyser.fftSize);
 
-    mediaRecorder = new MediaRecorder(mediaStream);
-    mediaRecorder.ondataavailable = (e)=>{ if(e.data.size>0) recordedChunks.push(e.data); };
-    mediaRecorder.onerror = ()=>{
+      mediaRecorder = new MediaRecorder(mediaStream);
+      mediaRecorder.ondataavailable = (e)=>{ if(e.data.size>0) recordedChunks.push(e.data); };
+      mediaRecorder.onerror = ()=>{
+        recordingActive = false;
+        mediaRecorder = null;
+        if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer=null; }
+        if(animFrameId){ cancelAnimationFrame(animFrameId); animFrameId=null; }
+        if(sourceNode) sourceNode.disconnect();
+        $('micBtn').classList.remove('recording','processing');
+        $('micHint').textContent = '録音でエラーが起きた…もう一度押してね';
+      };
+      mediaRecorder.start();
+    }catch(e){
+      // e.g. the mic track ended since the last turn: reset fully and drop
+      // the dead stream so the next tap re-acquires instead of wedging the
+      // button in a state no tap can clear
+      console.error(e);
       recordingActive = false;
-      if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer=null; }
-      if(animFrameId){ cancelAnimationFrame(animFrameId); animFrameId=null; }
-      if(sourceNode) sourceNode.disconnect();
+      mediaRecorder = null;
+      releaseMic();
       $('micBtn').classList.remove('recording','processing');
-      $('micHint').textContent = '録音でエラーが起きた…もう一度押してね';
-    };
-    mediaRecorder.start();
+      $('micHint').textContent = 'マイクを使えなかった…もう一度押してね';
+      return;
+    }
+    recordingActive = true;
 
     $('micBtn').classList.add('recording');
     $('micHint').textContent = '話してください…（静かになると自動で止まる／もう一度押しても止まる）';
 
     monitorLevel();
+  }
+
+  // discard an in-progress take without analysing it (quit / page hidden)
+  function cancelRecording(){
+    recordingActive = false;
+    if(silenceTimer){ clearTimeout(silenceTimer); silenceTimer=null; }
+    if(animFrameId){ cancelAnimationFrame(animFrameId); animFrameId=null; }
+    if(mediaRecorder){
+      mediaRecorder.onstop = null;
+      mediaRecorder.ondataavailable = null;
+      mediaRecorder.onerror = null;
+      try{ if(mediaRecorder.state === 'recording') mediaRecorder.stop(); }catch(e){}
+      mediaRecorder = null;
+    }
+    if(sourceNode){ try{ sourceNode.disconnect(); }catch(e){} }
+    $('micBtn').classList.remove('recording','processing');
+    $('micRing').style.setProperty('--level', 0);
   }
 
   function monitorLevel(){
@@ -1142,21 +1213,49 @@
     $('micBtn').classList.add('processing');
     $('micHint').textContent = '解析中…';
 
-    mediaRecorder.onstop = async ()=>{
-      sourceNode.disconnect();
-      const blob = new Blob(recordedChunks, {type: mediaRecorder.mimeType || 'audio/webm'});
+    const recorder = mediaRecorder;
+    recorder.onstop = async ()=>{
+      if(sourceNode) sourceNode.disconnect();
+      const blob = new Blob(recordedChunks, {type: recorder.mimeType || 'audio/webm'});
       await processRecording(blob);
     };
-    mediaRecorder.stop();
+    try{
+      recorder.stop();
+    }catch(e){
+      // recorder already inactive (error/interruption): unwedge the button
+      console.error(e);
+      mediaRecorder = null;
+      $('micBtn').classList.remove('processing');
+      $('micHint').textContent = '録音でエラーが起きた…もう一度押してね';
+    }
   }
 
-  $('micBtn').addEventListener('click', ()=>{
-    if($('micBtn').classList.contains('processing')) return;
+  let micStarting = false;
+  $('micBtn').addEventListener('click', async ()=>{
+    if($('micBtn').classList.contains('processing') || micStarting) return;
     if(recordingActive){
       // manual stop — but guard against an accidental instant double-tap
       if((Date.now()-recordStartTime) < MIN_RECORD_MS) return;
       stopRecording();
       return;
+    }
+    if(!micStreamLive()){
+      // mic died mid-game (or was released): re-acquire before recording
+      micStarting = true;
+      const gen = sessionGen;
+      try{
+        await ensureMic();
+      }catch(e){
+        console.error(e);
+        $('micHint').textContent = 'マイクを使えなかった…もう一度押してね';
+        return;
+      }finally{
+        micStarting = false;
+      }
+      if(gen !== sessionGen || document.visibilityState === 'hidden'){
+        releaseMic(); // player left while the mic was starting
+        return;
+      }
     }
     startRecording();
   });
@@ -1345,6 +1444,7 @@
   }
 
   async function processRecording(blob){
+    const gen = sessionGen;
     let hz = null;
     let finalBlob = blob;
     try{
@@ -1360,6 +1460,8 @@
     }
 
     $('micBtn').classList.remove('processing');
+
+    if(gen !== sessionGen) return; // player quit during analysis: stay on setup
 
     if(hz === null){
       $('micHint').textContent = 'うまく声を検出できなかった…もう一度！';
@@ -1440,6 +1542,7 @@
     $('currentPlayerName').style.color = 'var(--ink)';
     $('currentPlayerName').style.textShadow = 'none';
     $('micHint').textContent = 'ボタンを押して録音開始';
+    $('micBtn').classList.remove('recording','processing');
     $('micRing').style.setProperty('--level', 0);
 
     const prev = getPrevForCurrent();
@@ -1472,10 +1575,14 @@
     stopPlayback(); // pressing again restarts from the beginning
     const audio = new Audio(url);
     currentPlayingAudio = audio;
-    audio.play().catch(()=>{});
+    // clear the handle when it ends naturally, or the next 全部きく tap is
+    // mistaken for a stop tap and does nothing
+    audio.onended = ()=>{ if(currentPlayingAudio === audio) currentPlayingAudio = null; };
+    audio.play().catch(()=>{ if(currentPlayingAudio === audio) currentPlayingAudio = null; });
   }
 
   $('prevPlayBtn').addEventListener('click', ()=>{
+    if(recordingActive) return; // must not play the prev voice into this take
     const prev = getPrevForCurrent();
     if(!prev) return;
     // re-press cancels current and restarts from beginning
@@ -1841,6 +1948,8 @@
   });
 
   function backToSetup(){
+    sessionGen++; // abandon any pending start/analysis from this game
+    cancelRecording();
     stopPlayback();
     releaseMic();
     state.answers.forEach(a=> URL.revokeObjectURL(a.url));
@@ -1851,7 +1960,8 @@
     state.odaiPreview = pickRandomOdai(state.mode, state.topic);
     renderOdaiPreview();
     if(state.mode !== 'vs') renderStats();
-    $('startGameBtn').disabled = false;
+    // a start abandoned above re-enables this in its finally block
+    $('startGameBtn').disabled = startInFlight;
     $('micStatus').style.display = 'none';
     showScreen('screen-setup');
   }
@@ -1861,7 +1971,8 @@
     startGame(state.topic, state.gamePlayerNames);
   });
   $('quitBtn').addEventListener('click', ()=>{
-    if(recordingActive) return;
+    // allowed mid-recording / mid-analysis too: backToSetup discards the
+    // take and the sessionGen bump stops the analysis resurrecting the game
     if(!confirm('ゲームをやめて設定に戻りますか？（記録は残りません）')) return;
     backToSetup();
   });
